@@ -8,7 +8,7 @@ metadata:
   jurisdiction: "MX"
 ---
 
-# DOF Castorena · Skill 1.6.1
+# DOF Castorena · Skill 1.6.2
 
 ## Propósito
 Preparar para Emiliano García Milla una actualización jurídica del DOF que pueda revisar antes de decidir si la envía al Lic. Guillermo Castorena Álvarez. Priorizar Fiscal, Compliance/PLD-FT, Administrativo y Amparo. Incluir también lo importante de la vida pública del país (política, social y de Presidencia): desde el 26/11/2026, por decisión de Emi, todo lo importante debe estar. La relevancia de cada publicación se califica con [la escala de relevancia](references/relevancia.md), la misma para el lector por API y para la suscripción. No enviar al Licenciado ni crear borradores a terceros.
