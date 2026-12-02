@@ -34,6 +34,24 @@ function igualarNumeroDePagina(xml) {
     ].map((x) => `<w:r>${rpr}${x}</w:r>`).join(""));
 }
 
+// Tabla sin bordes, como en el PDF (01/12/2026). La librería pone a la tabla un borde negro completo y lo
+// «apaga» celda por celda con val="none". LibreOffice y Google Docs respetan eso, pero otros visores (Word
+// en el teléfono, Pages, la vista previa de iOS) dibujan la cuadrícula completa. Aquí la tabla no lleva
+// borde propio, las celdas usan val="nil" y solo queda la línea gris bajo cada fila; el ancho de columnas
+// queda fijo para que ningún visor lo reacomode.
+function igualarTablas(xml) {
+  const sinBorde = ["top", "left", "bottom", "right", "insideH", "insideV"].map((l) => `<w:${l} w:val="nil"/>`).join("");
+  return xml
+    .replace(/<w:tblBorders>[\s\S]*?<\/w:tblBorders>/g, `<w:tblBorders>${sinBorde}</w:tblBorders>`)
+    .replace(/<w:(top|left|bottom|right) w:val="none"[^>]*\/>/g, '<w:$1 w:val="nil"/>')
+    // tblLayout va después de tblBorders (y de shd), como pide el esquema de Word.
+    .replace(/<w:tblPr>((?:(?!<\/w:tblPr>)[\s\S])*?)<\/w:tblPr>/g, (todo, dentro) => {
+      if (/<w:tblLayout/.test(dentro)) return todo;
+      const m = dentro.match(/^([\s\S]*?(?:<\/w:tblBorders>|<w:tblBorders\/>)(?:<w:shd\b[^>]*\/>)?)([\s\S]*)$/);
+      return m ? `<w:tblPr>${m[1]}<w:tblLayout w:type="fixed"/>${m[2]}</w:tblPr>` : todo;
+    });
+}
+
 function cargarJSZip() {
   try { return require("jszip"); } catch (e) {
     return require(require.resolve("jszip", { paths: [path.dirname(require.resolve("docx"))] })); // viene con docx
@@ -43,12 +61,12 @@ function cargarJSZip() {
 async function igualarDocx(buffer) {
   const zip = await cargarJSZip().loadAsync(buffer);
   for (const nombre of Object.keys(zip.files).filter((n) => /^word\/(document|footer\d*|header\d*)\.xml$/.test(n))) {
-    zip.file(nombre, igualarNumeroDePagina(igualarInterlineado(await zip.file(nombre).async("string"))));
+    zip.file(nombre, igualarTablas(igualarNumeroDePagina(igualarInterlineado(await zip.file(nombre).async("string")))));
   }
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
-module.exports = { igualarDocx, igualarInterlineado, igualarNumeroDePagina };
+module.exports = { igualarDocx, igualarInterlineado, igualarNumeroDePagina, igualarTablas };
 
 if (require.main === module) {
   const fs = require("fs");

@@ -3,6 +3,15 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Paquete — 2026-12-01: la tabla del Word sin cuadrícula, como en el PDF
+- Agente: Claude Code (sesión de chat de Emi, claude-opus-5-5)
+- Solicitud: Emi, 01/12/2026, al recibir el Word corregido: «tomaste el otro formato, quiero el de pdf que es una tabla sin bordes».
+- Causa: la librería docx da a la tabla un borde negro completo y lo apaga celda por celda con `val="none"`. LibreOffice y Google Docs lo respetan, pero otros visores (Word en el teléfono, Pages, la vista previa de iOS) dibujan la cuadrícula completa.
+- Cambio: `igualar.js` deja la tabla sin borde propio, usa `val="nil"` en las celdas (solo queda la línea gris bajo cada fila y la negra bajo el encabezado) y fija el ancho de columnas (`tblLayout` en el lugar que pide el esquema de Word).
+- Archivos: `scripts/paquete/igualar.js`, `tests/test_sincronia.py`, este registro.
+- Verificación: el PDF de LibreOffice no cambia (4 páginas el 01/12); la importación real en Google Docs sale igual, sin cuadrícula (archivo de prueba a la papelera); el XML de los dos DOCX se valida. `python3 -m pytest -q` aprobado.
+- Pendiente: ninguno. Reporte y guía del 01/12 reenviados a Emi.
+
 ### Paquete — 2026-12-01: el Word se ve igual que el PDF
 - Agente: Claude Code (sesión de chat de Emi, claude-opus-5-5)
 - Solicitud: Emi, 01/12/2026, en chat: «la versión final en mis reportes en pdf y word son diferentes, quiero que sea el mismo estilo de pdf por favor, arregla eso».

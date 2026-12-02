@@ -125,6 +125,10 @@ def test_la_forma_aprobada_el_24_11_pasa_el_estilo_y_sale_en_una_sola_tabla(tmp_
     assert lineas and all('w:lineRule="auto"' in s for s in lineas)
     pie = zipfile.ZipFile(tmp_path / "Actualizacion_DOF_SJF_01-03_03-03-2027.docx").read("word/footer1.xml").decode("utf-8")
     assert "<w:t>1</w:t>" in pie and 'w:lineRule="auto"' in pie
+    # Tabla sin cuadrícula en cualquier visor: la tabla no lleva borde propio y el ancho de columnas es fijo.
+    assert '<w:tblLayout w:type="fixed"/>' in xml and 'w:val="none"' not in xml
+    for bordes in re.findall(r"<w:tblBorders>(.*?)</w:tblBorders>", xml):
+        assert "single" not in bordes
     e = subprocess.run(["node", str(RAIZ / "scripts/paquete/email.js"), str(tmp_path), str(tmp_path)], capture_output=True, text=True)
     assert e.returncode == 0, e.stderr
     html = (tmp_path / "Correo_revision_DOF_SJF_01-03_03-03-2027.html").read_text(encoding="utf-8")
