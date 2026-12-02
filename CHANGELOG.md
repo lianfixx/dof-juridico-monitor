@@ -3,6 +3,15 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Skill 1.6.2 — 2026-12-01: el cierre hace el relevo si la noche no corrió
+- Agente: Claude Code (sesión de chat de Emi, claude-fable-5-2)
+- Solicitud: Emi, 01/12/2026, tras la auditoría: «recuerda que el trabajo no es doble» y «haz todo».
+- Hecho que lo motiva: el lunes 30/11 la suscripción llegó a su límite de uso; fallaron al arrancar la lanzadora de las 20:17 y el lector nocturno de las 21:41 (`USAGE_LIMIT_REACHED`). El lector por API sí había corrido (19:17). El cierre del martes usó sus notas sin `RELEVO_API.json`, fuera de su texto, y entregó a tiempo.
+- Cambio: los dos cierres hacen el relevo ellos mismos cuando no existe `RELEVO_API.json`: `relevo_lista.py`, `relevo.py comprobar`, lanzamiento único del lector por API si no hay estado (fecha base de ayer, sin lote, espera de 30 minutos), muestra de control y `RELEVO_API.json` con `hecho_por: "cierre"`. Lo que la API dejó íntegro no se relee.
+- Archivos: `prompts/tareas/cierre-martes.md`, `prompts/tareas/cierre-jueves.md`, `references/api.md`, `SKILL.md`, `README.md`, `tests/test_sincronia.py`, este registro. Después se actualiza el texto de las dos tareas programadas de cierre.
+- Verificación: `python3 -m pytest -q` aprobado (125).
+- Pendiente: Emi guarda la tarjeta de la skill 1.6.2.
+
 ### Registro — 2026-12-01: precisión sobre el arreglo del Word (auditoría)
 - Agente: Claude Code (sesión de chat de Emi, claude-fable-5-2)
 - Solicitud: Emi, 01/12/2026: «Audita por favor a fondo».
