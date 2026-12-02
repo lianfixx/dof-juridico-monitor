@@ -91,9 +91,13 @@ function guideDoc() {
   });
 }
 
+// El Word se iguala con el PDF antes de guardarse (interlineado y número de página): ver igualar.js.
+const { igualarDocx } = require("./igualar.js");
+const empacar = async (doc) => igualarDocx(await Packer.toBuffer(doc));
+
 (async () => {
   const tag = SJF ? "DOF_SJF" : "DOF";
-  fs.writeFileSync(path.join(OUT, `Actualizacion_${tag}_${C.sufijo}.docx`), await Packer.toBuffer(reportDoc()));
-  fs.writeFileSync(path.join(OUT, `Guia_estudio_${tag}_${C.sufijo}.docx`), await Packer.toBuffer(guideDoc()));
+  fs.writeFileSync(path.join(OUT, `Actualizacion_${tag}_${C.sufijo}.docx`), await empacar(reportDoc()));
+  fs.writeFileSync(path.join(OUT, `Guia_estudio_${tag}_${C.sufijo}.docx`), await empacar(guideDoc()));
   console.log("ok");
 })();

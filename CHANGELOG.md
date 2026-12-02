@@ -3,6 +3,15 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Paquete — 2026-12-01: el Word se ve igual que el PDF
+- Agente: Claude Code (sesión de chat de Emi, claude-opus-5-5)
+- Solicitud: Emi, 01/12/2026, en chat: «la versión final en mis reportes en pdf y word son diferentes, quiero que sea el mismo estilo de pdf por favor, arregla eso».
+- Causa: la librería docx escribe el interlineado (`w:line`) sin `w:lineRule`. LibreOffice, que arma el PDF, lo lee como exacto (252 = 12.6 pt) y Word y Google Docs como múltiplo (252 = 1.05 líneas). En la entrega del 01/12 el PDF salió de 4 páginas y el mismo Word abierto en Google Docs de 3, con el texto más apretado. El número de página salía en el PDF con letra por defecto (más grande y con serifas).
+- Cambio: `scripts/paquete/igualar.js` convierte cada interlineado en el múltiplo que da la misma distancia que el PDF (`(line / 20) / (1.149 × tamaño de letra mayor del párrafo)`, con `lineRule="auto"`) y parte el número de página en corridas con el formato del pie. `build.js` lo aplica a los dos DOCX. Sirve también como programa para corregir un Word ya generado. El PDF no cambia.
+- Archivos: `scripts/paquete/igualar.js`, `scripts/paquete/build.js`, `scripts/paquete/README.md`, `tests/test_sincronia.py`, este registro.
+- Verificación: con la entrega ficticia y con la del 01/12, el PDF de LibreOffice y el de Google Docs (importación y exportación reales, archivos de prueba enviados después a la papelera) dan las mismas distancias entre líneas (12.6 pt en el cuerpo, 13.8 pt en el texto gris), el mismo número de páginas (4 de 4 el 01/12) y el mismo corte de filas. `python3 -m pytest -q` aprobado; la prueba de la tabla única comprueba ahora `lineRule` y el número de página.
+- Pendiente: ninguno. A Emi se le entregaron el reporte y la guía del 01/12 corregidos.
+
 ### Skill 1.6.1 — 2026-11-26: auditoría de la escala de relevancia
 - Agente: Claude Code (sesión de la guardia del lector por API, claude-fable-5-2)
 - Solicitud: Emi, 26/11/2026, en chat: «Haz todo, tienes mi autorización. Al final audita de fondo por favor».
