@@ -182,3 +182,13 @@ def test_el_semanario_y_la_guardia_siguen_la_misma_escala():
     assert "escala_relevancia" in texto("references/guardia.md") and "escala_relevancia" in texto("references/api.md")
     # La sección del Semanario queda fuera de lo que recibe el lector por API.
     assert "Semanario" not in lector().escala_relevancia()
+
+
+def test_el_cierre_hace_el_relevo_si_la_noche_no_corrio():
+    """01/12/2026: sin RELEVO_API.json (límite de uso de la suscripción), el cierre hace el relevo y no relee."""
+    for nombre in ("cierre-martes.md", "cierre-jueves.md"):
+        texto = (RAIZ / "prompts" / "tareas" / nombre).read_text(encoding="utf-8")
+        for pieza in ("Si no existe RELEVO_API.json", "inputs[fechas]", "inputs[sin_lote]=true", 'hecho_por: \"cierre\"', "muestra de control"):
+            assert pieza in texto, (nombre, pieza)
+        assert "o todos si no hay RELEVO_API.json" not in texto
+    assert 'hecho_por: \"cierre\"' in (RAIZ / "references" / "api.md").read_text(encoding="utf-8")
