@@ -119,6 +119,12 @@ def test_la_forma_aprobada_el_24_11_pasa_el_estilo_y_sale_en_una_sola_tabla(tmp_
     import zipfile
     xml = zipfile.ZipFile(tmp_path / "Actualizacion_DOF_SJF_01-03_03-03-2027.docx").read("word/document.xml").decode("utf-8")
     assert xml.count("<w:tbl>") == 1 and "Vigencia / obligatoriedad" in xml and "Semanario Judicial de la Federación ·" not in xml
+    # Word igual al PDF (01/12/2026): todo interlineado lleva lineRule explícito, para que Word, Google Docs y
+    # LibreOffice lo lean igual, y el número de página trae su resultado con el formato del pie.
+    lineas = re.findall(r"<w:spacing\b[^>]*\bw:line=\"\d+\"[^>]*/>", xml)
+    assert lineas and all('w:lineRule="auto"' in s for s in lineas)
+    pie = zipfile.ZipFile(tmp_path / "Actualizacion_DOF_SJF_01-03_03-03-2027.docx").read("word/footer1.xml").decode("utf-8")
+    assert "<w:t>1</w:t>" in pie and 'w:lineRule="auto"' in pie
     e = subprocess.run(["node", str(RAIZ / "scripts/paquete/email.js"), str(tmp_path), str(tmp_path)], capture_output=True, text=True)
     assert e.returncode == 0, e.stderr
     html = (tmp_path / "Correo_revision_DOF_SJF_01-03_03-03-2027.html").read_text(encoding="utf-8")
