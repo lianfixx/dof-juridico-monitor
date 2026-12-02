@@ -3,6 +3,14 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Registro — 2026-12-01: precisión sobre el arreglo del Word (auditoría)
+- Agente: Claude Code (sesión de chat de Emi, claude-fable-5-2)
+- Solicitud: Emi, 01/12/2026: «Audita por favor a fondo».
+- Corrección de dos afirmaciones de las entradas de hoy: (1) «El PDF no cambia» no es exacto. Con `igualar.js` el PDF conserva letras, tabla y distancias, pero las líneas pueden moverse hasta unos 3 puntos por página frente al generador anterior (el interlineado se guarda en 240avos de línea y el título queda unos 2.5 puntos más compacto). Desde ahora el PDF sale del mismo Word ya igualado, así que los dos coinciden por construcción. (2) En la entrega del 01/12, el reporte corregido coincide con su PDF página por página (mismas palabras en cada una); la guía corregida tiene las mismas 4 páginas, pero el salto entre páginas cae unas dos líneas distinto que en el PDF enviado en la mañana.
+- Sin probar: Word de escritorio o del teléfono y Pages (no hay en la sesión). Probado: LibreOffice y Google Docs.
+- Se descartaron dos variantes: `lineRule="exact"` (LibreOffice igual al PDF, pero Google Docs lo comprime a 3 páginas) y `atLeast` (mismas páginas, texto unos 3 puntos más abajo dentro de cada fila).
+- Archivos: este registro.
+
 ### Paquete — 2026-12-01: la tabla del Word sin cuadrícula, como en el PDF
 - Agente: Claude Code (sesión de chat de Emi, claude-opus-5-5)
 - Solicitud: Emi, 01/12/2026, al recibir el Word corregido: «tomaste el otro formato, quiero el de pdf que es una tabla sin bordes».
