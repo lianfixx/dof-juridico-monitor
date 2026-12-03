@@ -192,3 +192,29 @@ def test_el_cierre_hace_el_relevo_si_la_noche_no_corrio():
             assert pieza in texto, (nombre, pieza)
         assert "o todos si no hay RELEVO_API.json" not in texto
     assert 'hecho_por: \"cierre\"' in (RAIZ / "references" / "api.md").read_text(encoding="utf-8")
+
+
+def test_el_numero_de_pagina_sale_aunque_la_libreria_parta_el_campo(tmp_path):
+    # 03/12/2026: la librería docx del box pone cada parte del campo PAGE en su propio w:r y el Word del
+    # cierre salió sin número de página en los visores que no recalculan campos. igualar.js debe llenarlo.
+    if not shutil.which("node"):
+        return
+    import zipfile
+    pie = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p>'
+           '<w:r><w:rPr><w:sz w:val="15"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r>'
+           '<w:r><w:rPr><w:sz w:val="15"/></w:rPr><w:instrText xml:space="preserve">PAGE</w:instrText></w:r>'
+           '<w:r><w:rPr><w:sz w:val="15"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r>'
+           '<w:r><w:rPr><w:sz w:val="15"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>')
+    entrada, salida = tmp_path / "e.docx", tmp_path / "s.docx"
+    with zipfile.ZipFile(entrada, "w") as z:
+        z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>')
+        z.writestr("word/footer1.xml", pie)
+    js = ("const fs=require('fs');const {igualarDocx}=require(process.argv[1]);"
+          "igualarDocx(fs.readFileSync(process.argv[2])).then(b=>fs.writeFileSync(process.argv[3],b));")
+    r = subprocess.run(["node", "-e", js, str(RAIZ / "scripts/paquete/igualar.js"), str(entrada), str(salida)], capture_output=True, text=True)
+    if "Cannot find module" in r.stderr:
+        return
+    assert r.returncode == 0, r.stderr
+    nuevo = zipfile.ZipFile(salida).read("word/footer1.xml").decode("utf-8")
+    assert nuevo.count("<w:t>1</w:t>") == 1
+    assert nuevo.index('fldCharType="separate"') < nuevo.index("<w:t>1</w:t>") < nuevo.index('fldCharType="end"')
