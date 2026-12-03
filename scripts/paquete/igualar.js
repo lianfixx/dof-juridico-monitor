@@ -31,7 +31,12 @@ function igualarNumeroDePagina(xml) {
     (_, rpr) => [
       '<w:fldChar w:fldCharType="begin"/>', '<w:instrText xml:space="preserve"> PAGE </w:instrText>',
       '<w:fldChar w:fldCharType="separate"/>', "<w:t>1</w:t>", '<w:fldChar w:fldCharType="end"/>',
-    ].map((x) => `<w:r>${rpr}${x}</w:r>`).join(""));
+    ].map((x) => `<w:r>${rpr}${x}</w:r>`).join(""))
+    // Otras versiones de la librería (la del box, 03/12/2026) ponen cada parte del campo en su propio
+    // renglón de texto (w:r). Se agrega el resultado «1» antes del cierre, con el formato del pie.
+    .replace(
+      /(<w:r>(<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:fldChar w:fldCharType="begin"\/><\/w:r><w:r>(?:<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:instrText xml:space="preserve">\s*PAGE\s*<\/w:instrText><\/w:r><w:r>(?:<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:fldChar w:fldCharType="separate"\/><\/w:r>)(<w:r>(?:<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:fldChar w:fldCharType="end"\/><\/w:r>)/g,
+      (_, inicio, rpr, fin) => `${inicio}<w:r>${rpr || ""}<w:t>1</w:t></w:r>${fin}`);
 }
 
 // Tabla sin bordes, como en el PDF (01/12/2026). La librería pone a la tabla un borde negro completo y lo

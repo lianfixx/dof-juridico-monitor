@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Paquete — 2026-12-03: número de página en el Word aunque la librería parta el campo
+- Agente: Claude Code (Opus 5.5), revisión programada de la sesión de chat de Emi
+- Hecho que lo motiva: el Word del cierre del jueves 03/12 (`Actualizacion_DOF_02-12_03-12-2026.docx`) salió con el interlineado y la tabla iguales al PDF (3 páginas, 518/488/339 palabras), pero el campo de número de página del pie sin resultado. La librería docx del box pone cada parte del campo PAGE en su propio `w:r`, y `igualar.js` solo reconocía la forma de un solo `w:r`. Word lo recalcula al abrir; la vista previa del teléfono y Pages pueden dejarlo vacío.
+- Cambio: `igualar.js` agrega el resultado «1», con el formato del pie, también cuando el campo viene partido. La forma anterior se conserva.
+- Verificación: prueba nueva en `tests/test_sincronia.py` que falla sin el cambio y pasa con él; 126 pruebas; el Word del 03/12 pasado por `igualarDocx` conserva 3 páginas y las mismas palabras por página.
+- Archivos: `scripts/paquete/igualar.js`, `tests/test_sincronia.py`, este registro.
+
 ### Skill 1.6.2 — 2026-12-02: título de SKILL.md al día
 - Agente: Claude Code (sesión de chat de Emi, claude-fable-5-2)
 - Cambio: el título de `SKILL.md` decía 1.6.1; queda en 1.6.2, como su encabezado y el README.
