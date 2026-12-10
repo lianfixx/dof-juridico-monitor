@@ -182,6 +182,21 @@ def test_lineas_finales_toleran_numero_de_pagina_y_ocr():
     assert not la.coincide_final("", texto) and la.coincide_final("", "<<<PÁGINA 1>>>\n")
 
 
+def test_ultima_pagina_en_blanco_vale_su_marcador():
+    # Última página en blanco (el OCR corrió y no reconoció nada): solo queda su marcador.
+    texto = ("<<<PÁGINA 41>>>\nREGLAS de prueba del programa ficticio.\nFirma de la dependencia ficticia\nXY ZW\n"
+             "<<<PÁGINA 42>>>\n")
+    assert la.coincide_final("<<<PÁGINA 42>>>", texto)                     # su marcador es la última línea con texto
+    assert la.coincide_final("  <<<PÁGINA 42>>>  ", texto)                 # con espacios alrededor
+    assert la.coincide_final("XY ZW", texto)                               # la última línea de la página anterior, como hoy
+    assert la.coincide_final("<<<PÁGINA 42>>>", texto[:-1] + "  \n \n")    # en blanco aunque traiga espacios
+    assert not la.coincide_final("<<<PÁGINA 41>>>", texto)                 # el marcador de una página anterior
+    assert not la.coincide_final("<<<PÁGINA 43>>>", texto)                 # un marcador con otro número
+    assert not la.coincide_final("<<<PÁGINA 4>>>", texto)
+    con_texto = texto + "Texto de la última página.\n"
+    assert not la.coincide_final("<<<PÁGINA 42>>>", con_texto)             # la última página sí tiene texto
+
+
 def test_un_bloque_con_error_no_tumba_la_corrida(tmp_path, monkeypatch):
     dest = montar(tmp_path)
     bueno = lector_bueno()

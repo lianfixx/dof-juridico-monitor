@@ -24,7 +24,7 @@ El material (fuentes, notas, preliminar) vive en el repositorio **privado**; en 
 ## Cómo garantiza la lectura
 
 1. **La cobertura la arma el código.** Cada edición nueva y cada anexo se parte en bloques de páginas consecutivas (30 por defecto, menos si el texto es muy denso), sin huecos ni solapamientos. Toda página viaja en exactamente un bloque; el modelo no decide qué leer. Al final se comprueba que las notas cubran todas las páginas: lo que falte queda como `SIN_NOTA`.
-2. **Líneas finales.** Cada respuesta copia la última línea del bloque y el código la busca entre las ocho últimas líneas con contenido (un número de página debe ser idéntico; una línea larga puede ser parte de una o casi igual, por el OCR). Si no está, repite una vez; si vuelve a fallar, el bloque queda con problema y la entrega en `PARCIAL`.
+2. **Líneas finales.** Cada respuesta copia la última línea del bloque y el código la busca entre las ocho últimas líneas con contenido (un número de página debe ser idéntico; una línea larga puede ser parte de una o casi igual, por el OCR). Si la última página del bloque está en blanco, vale también su marcador `<<<PÁGINA n>>>`, y solo el suyo. Si no está, repite una vez; si vuelve a fallar, el bloque queda con problema y la entrega en `PARCIAL`.
 3. **Respuesta cortada.** Si la respuesta se corta por longitud (páginas con muchas publicaciones pequeñas), el bloque se parte en dos mitades por páginas completas y cada una se lee aparte, hasta tres veces. El bloque original queda como `DIVIDIDO`, con sus partes.
 4. **Bloque con texto y sin publicaciones.** No pasa: se repite.
 5. **Citas literales.** Cada cita que sustenta una nota se busca en el texto del bloque. La que no aparece se quita y se cuenta.
