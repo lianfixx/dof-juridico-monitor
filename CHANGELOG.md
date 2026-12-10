@@ -3,6 +3,14 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-10: la última página en blanco ya no deja la entrega en PARCIAL
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026)
+- Hecho que lo motiva: la corrida 48447227247 (09/12/2026) quedó en `PARCIAL` por un solo bloque: un anexo de reglas de operación con la última página en blanco (el OCR corrió y no reconoció nada). Esa página solo deja su marcador `<<<PÁGINA n>>>`, que es de verdad la última línea con texto del bloque; el lector lo copió dos veces (lote y directo) y `coincide_final` lo rechazó porque las líneas finales descartan los marcadores. La lectura estaba completa.
+- Cambio: `coincide_final` acepta el marcador de la última página del bloque cuando esa página no tiene contenido (tolera espacios alrededor). Sigue rechazando el marcador de una página anterior, uno con otro número y el de la última página si tiene texto; la última línea de la página anterior se sigue aceptando como antes. Una nota previa en `ULTIMA_LINEA_NO_COINCIDE` con publicaciones se revalida sin nueva llamada (condición de `resolver()` sin cambios).
+- Verificación: prueba nueva en `tests/test_lector_api.py` que falla sin el cambio y pasa con él; 127 pruebas; con el bloque real (sha256 coincide) el marcador de su última página se acepta, los de otra página no, y su nota previa se revalidaría.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
+
 ### Paquete — 2026-12-03: número de página en el Word aunque la librería parta el campo
 - Agente: Claude Code (Opus 5.5), revisión programada de la sesión de chat de Emi
 - Hecho que lo motiva: el Word del cierre del jueves 03/12 (`Actualizacion_DOF_02-12_03-12-2026.docx`) salió con el interlineado y la tabla iguales al PDF (3 páginas, 518/488/339 palabras), pero el campo de número de página del pie sin resultado. La librería docx del box pone cada parte del campo PAGE en su propio `w:r`, y `igualar.js` solo reconocía la forma de un solo `w:r`. Word lo recalcula al abrir; la vista previa del teléfono y Pages pueden dejarlo vacío.
