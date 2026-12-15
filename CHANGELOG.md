@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-15: un bloque que sale vacío en llamada directa se lee en mitades
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); reparación hecha por un subagente Fable y revisada por la guardia.
+- Hecho que lo motiva: en la entrega 2026-12-15 el mismo bloque (24 páginas, 5 publicaciones) salió con publicaciones por lote y vacío en las cinco llamadas directas de tres corridas (unos 60 tokens de salida, `SIN_PUBLICACIONES`). El arreglo del mismo día impide que esa lectura vacía borre una buena, pero en disco ya quedó la nota vacía: la siguiente corrida lo tendría como único pendiente (sin lote), lo pediría igual por llamada directa y volvería a salir vacío.
+- Cambio: en llamada directa con el modelo lector, una respuesta `SIN_PUBLICACIONES` ya no repite la misma petición: el bloque se parte en dos mitades con la misma maquinaria de las respuestas cortadas (`DIVIDIDO`, hasta tres divisiones) y cada mitad se lee aparte. Si hay una lectura previa con más publicaciones se conserva como antes; un bloque que ya no se puede partir se repite una vez y queda con problema.
+- Verificación: cuatro pruebas nuevas en `tests/test_lector_api.py` (tres fallan sin el cambio), incluida la reanudación desde una nota vacía en disco con un solo pendiente; 133 pruebas.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-15: una relectura peor ya no borra una lectura buena
 - Agente: Claude Code (Opus 5.5), tarea de Emi en Claude Duet «Averiguar por qué falló el lector del DOF por API»
 - Solicitud: Emi, 15/12/2026, «AUDITA Y DEJA A LA PERFECCIÓN FUNCIONANDO» y su sí a subir y fusionar este arreglo.
