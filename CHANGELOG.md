@@ -3,6 +3,14 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-15: una relectura peor ya no borra una lectura buena
+- Agente: Claude Code (Opus 5.5), tarea de Emi en Claude Duet «Averiguar por qué falló el lector del DOF por API»
+- Solicitud: Emi, 15/12/2026, «AUDITA Y DEJA A LA PERFECCIÓN FUNCIONANDO» y su sí a subir y fusionar este arreglo.
+- Hecho que lo motiva: la entrega 2026-12-15 falló tres veces el 14/12 por un solo bloque (11122026-VES, páginas 1 a 24). En la corrida de las 19:18 (lote) el lector trajo las 5 publicaciones, pero copió la penúltima línea con el principio cambiado (semejanza 0.83 contra 0.85) y quedó en `ULTIMA_LINEA_NO_COINCIDE`. Las corridas de las 19:30 y 20:18, con un solo bloque pendiente, lo releyeron por llamada directa sin la nota anterior; esas lecturas salieron casi vacías (0 publicaciones) y sobrescribieron la buena, con 3 títulos del índice sin nota. La suscripción hizo el relevo esa noche.
+- Cambio: `coincide_final` acepta una línea larga que comparte con una de las líneas finales un final de al menos 30 caracteres y el 60 % de su largo. La relectura directa recibe como lectura previa la mejor nota con publicaciones (la del lote de la misma corrida o la que dejó en disco una corrida pasada que no quedó íntegra) y, si la repetición no sale íntegra y trae menos publicaciones, conserva la anterior con un aviso.
+- Verificación: dos pruebas nuevas en `tests/test_lector_api.py` que fallan sin el cambio y pasan con él; 129 pruebas. Con los datos reales de la entrega 2026-12-15 y la nota del lote de las 19:18, la versión anterior relee el bloque y lo deja sin publicaciones (como pasó); esta lo revalida como íntegro sin llamar a la API y deja 26 de 26 bloques íntegros y 0 títulos sin nota.
+- Pendiente: no se sabe por qué la llamada directa de ese bloque devolvió 0 publicaciones tres veces; este cambio impide que borre una lectura buena, pero no hace que la llamada directa la lea.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-10: la última página en blanco ya no deja la entrega en PARCIAL
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026)

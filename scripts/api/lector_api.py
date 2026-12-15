@@ -491,6 +491,14 @@ def _marcador_de_ultima_pagina_en_blanco(dicha: str, texto: str) -> bool:
     return not lineas_finales(texto[marcas[-1].end():], 1)
 
 
+def _final_comun(a: str, b: str) -> int:
+    """Cuántos caracteres comparten `a` y `b` al final."""
+    n = 0
+    while n < min(len(a), len(b)) and a[-1 - n] == b[-1 - n]:
+        n += 1
+    return n
+
+
 def coincide_final(dicha: str, texto: str) -> bool:
     """¿La línea que el lector dio como última está entre las líneas finales del bloque?
 
@@ -510,6 +518,9 @@ def coincide_final(dicha: str, texto: str) -> bool:
     if len(a) < 12:
         return False
     if a in "".join(reversed(cola)) or any(len(b) >= 12 and b in a for b in cola):
+        return True
+    # Línea larga copiada con el principio cambiado: comparte un final largo con una de las líneas finales.
+    if any(len(b) >= 30 and _final_comun(a, b) >= max(30, int(0.6 * len(a))) for b in cola):
         return True
     # Texto de OCR que el lector «corrigió» al copiar: casi igual a una de las líneas finales.
     return any(len(b) >= 12 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85 for b in cola)
@@ -928,6 +939,17 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
         acum["via"] = via if acum.get("via") in (None, via) else "lote y directo"
         acum["modelo"] = uso.get("modelo", m_lector)
 
+    anteriores: dict[tuple, dict] = {}  # notas de corridas pasadas que no quedaron íntegras pero traen publicaciones
+
+    def previa_de(b: dict, otra: dict | None = None) -> dict | None:
+        """La mejor lectura previa de un bloque: la de esta corrida o la que quedó en disco."""
+        vieja = anteriores.get((b["doc"], b["ini"], b["fin"]))
+        if not otra or not otra.get("publicaciones"):
+            return vieja
+        if vieja and len(vieja["publicaciones"]) > len(otra["publicaciones"]):
+            return vieja
+        return otra
+
     def resolver(b: dict) -> tuple[list[dict], list[dict]]:
         """Lo que ya está en disco para este bloque: (notas resueltas, sub-bloques que faltan por leer)."""
         try:
@@ -944,6 +966,8 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
             est = "INTEGRO"
         if est == "INTEGRO":
             return [previa], []
+        if previa.get("publicaciones") and est != "DIVIDIDO":
+            anteriores[(b["doc"], b["ini"], b["fin"])] = previa
         if est == "DIVIDIDO":
             mitades = partir(b)
             if mitades:
@@ -1004,10 +1028,15 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
                 gasto["usd"] -= reserva
                 usos["directos"] += 1
             cobrar(uso, "directo", acum)
-            nota = comprobar(d, b, resp)
-            nota["uso"] = dict(acum)
-            if modelo != m_lector and not tabla_confirmada(nota):
-                return releer_tabla(b, acum, nota)
+            nueva = comprobar(d, b, resp)
+            nueva["uso"] = dict(acum)
+            if modelo != m_lector and not tabla_confirmada(nueva):
+                return releer_tabla(b, acum, nueva)
+            if nueva["estado"] != "INTEGRO" and nota and len(nota.get("publicaciones") or []) > len(nueva["publicaciones"]):
+                nota = dict(nota, uso=dict(acum), avisos=list(nota.get("avisos") or []) +
+                            ["la repetición salió con menos publicaciones; se conserva la lectura anterior"])
+                continue
+            nota = nueva
             if nota["estado"] == "INTEGRO":
                 break
         hoja(nota)
@@ -1069,7 +1098,7 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
             r, acum = resultados.get(cid), {}
             if not isinstance(r, dict) or r.get("type") != "succeeded":
                 if repetible:
-                    cola.append((b, {"intentos": 2}))
+                    cola.append((b, {"intentos": 2, "previa": previa_de(b)}))
                 else:
                     hoja(fallida(b, "LOTE_SIN_TERMINAR", f"el lote quedó «{est_lote[:80]}»; no se repite para no pagar dos veces"))
                 continue
@@ -1098,9 +1127,9 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
             elif nota["estado"] == "INTEGRO":
                 hoja(nota)
             else:
-                cola.append((b, {"intentos": 1, "acum": acum, "previa": nota}))
+                cola.append((b, {"intentos": 1, "acum": acum, "previa": previa_de(b, nota)}))
     else:
-        cola = [(b, {"intentos": 2}) for b in pendientes]
+        cola = [(b, {"intentos": 2, "previa": previa_de(b)}) for b in pendientes]
 
     # 3. Llamadas directas para lo que falte
     if cola:
