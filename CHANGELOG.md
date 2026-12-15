@@ -3,6 +3,15 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Fuentes del box — 2026-12-14: el SJF del viernes no se pierde si la tarea se reanuda otro día
+- Agente: Claude Code (claude-opus-5-5), sesión de la tarea «DOF Castorena · SJF viernes»
+- Solicitud: Emi, 14/12/2026, «Audita y arregla», sobre la revisión del SJF del 11/12/2026.
+- Hecho que lo motiva: la tarea del viernes 11/12/2026 (15:37) falló a los 5 segundos por el límite de uso de la suscripción (`USAGE_LIMIT_REACHED`) y se reanudó el lunes 14 a las 13:47. Sin fecha, `lanzar.sh viernes` habría buscado `sjf-2026-12-14`, un día sin Semanario; se corrigió a mano con `lanzar.sh viernes 2026-12-11`.
+- Cambio: en modo `viernes` sin fecha, `lanzar.sh` y `fuentes.sh` toman el último viernes (el mismo día si es viernes). Con fecha explícita, y en los demás modos, nada cambia. La tarea `prompts/tareas/sjf-viernes.md` usa `sjf-<viernes>` (la entrega que imprime `lanzar.sh`) en lugar de `sjf-<hoy>`; `references/box.md` lo explica.
+- Verificación: prueba nueva en `tests/test_box_scripts.py` que ejecuta la línea real de cada script del viernes 11 al viernes 18 y en modo martes; falla sin el cambio y pasa con él; 128 pruebas; `bash -n` de los dos scripts. La revisión del 11/12 quedó íntegra (204 archivos en 18 bloques) y su consolidado, en el box, pasó una auditoría de 4 revisores independientes (344 afirmaciones; 3 errores y las imprecisiones corregidos).
+- Pendiente: copiar `lanzar.sh` y `fuentes.sh` al box y poner el texto nuevo en la tarea programada cuando esto llegue a main.
+- Archivos: `scripts/box/lanzar.sh`, `scripts/box/fuentes.sh`, `tests/test_box_scripts.py`, `prompts/tareas/sjf-viernes.md`, `references/box.md`, este registro.
+
 ### Lector por API — 2026-12-10: la última página en blanco ya no deja la entrega en PARCIAL
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026)

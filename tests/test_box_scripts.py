@@ -143,6 +143,25 @@ def test_periodos_desde_el_corte_anterior():
     assert "--corte" in f
 
 
+def test_viernes_sin_fecha_toma_el_ultimo_viernes():
+    # La tarea del viernes 11/12/2026 falló por el límite de uso y se reanudó el lunes 14:
+    # sin fecha, lanzar.sh buscaba sjf-2026-12-14, un día sin Semanario.
+    import subprocess
+    for script in ("fuentes.sh", "lanzar.sh"):
+        lineas = [l.strip() for l in (BOX / script).read_text(encoding="utf-8").splitlines()
+                  if l.strip().startswith('if [ "$MODO" = viernes ]; then HOY=')]
+        assert len(lineas) == 1, script
+        for hoy, esperado in [("2026-12-11", "2026-12-11"), ("2026-12-12", "2026-12-11"),
+                              ("2026-12-13", "2026-12-11"), ("2026-12-14", "2026-12-11"),
+                              ("2026-12-17", "2026-12-11"), ("2026-12-18", "2026-12-18")]:
+            out = subprocess.run(["bash", "-c", f'MODO=viernes; HOY={hoy}; {lineas[0]}; echo "$HOY"'],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            assert out == esperado, (script, hoy, out)
+        out = subprocess.run(["bash", "-c", f'MODO=martes; HOY=2026-12-14; {lineas[0]}; echo "$HOY"'],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        assert out == "2026-12-14", script
+
+
 def test_tareas_programadas_usan_lanzador_y_reglas():
     tareas = ROOT / "prompts" / "tareas"
     textos = {p.name: p.read_text(encoding="utf-8") for p in tareas.glob("*.md")}

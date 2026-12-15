@@ -12,7 +12,13 @@ set -euo pipefail
 cd /workspace/dof
 export TZ=America/Mexico_City
 MODO="${1:?modo}"
-HOY="${2:-$(date +%F)}"
+HOY="${2:-}"
+if [ -z "$HOY" ]; then
+  HOY="$(date +%F)"
+  # viernes sin FECHA: el último viernes (mismo cálculo que fuentes.sh), para que una
+  # tarea del viernes reanudada otro día no busque el Semanario de un día sin publicación.
+  if [ "$MODO" = viernes ]; then HOY="$(date -d "$HOY -$(( ($(date -d "$HOY" +%u) + 2) % 7 )) days" +%F)"; fi
+fi
 case "$MODO" in
   viernes) ENT="sjf-$HOY" ;;
   noche)   ENT="$(date -d "$HOY +1 day" +%F)" ;;

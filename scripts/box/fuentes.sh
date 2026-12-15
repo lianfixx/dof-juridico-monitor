@@ -5,7 +5,8 @@
 #   fuentes.sh viernes [FECHA]   SJF del viernes
 #   fuentes.sh noche   [FECHA]   lo ya publicado del periodo que cierra mañana (lunes o miércoles)
 #   fuentes.sh dof FECHA...      fechas sueltas en la entrega FECHA (la primera)
-# FECHA = día de la entrega (AAAA-MM-DD); por defecto hoy en America/Mexico_City.
+# FECHA = día de la entrega (AAAA-MM-DD); por defecto hoy en America/Mexico_City
+# (en viernes, el último viernes: si la tarea se reanuda el lunes, sigue siendo el del viernes).
 #
 # Periodo «desde el corte anterior»: incluye el día del cierre anterior (jueves para el
 # martes, martes para el jueves) para recoger sus vespertinas y extraordinarias tardías;
@@ -20,7 +21,13 @@ set -uo pipefail
 cd /workspace/dof
 export TZ=America/Mexico_City
 MODO="${1:?modo}"; shift || true
-HOY="${1:-$(date +%F)}"
+HOY="${1:-}"
+if [ -z "$HOY" ]; then
+  HOY="$(date +%F)"
+  # viernes sin FECHA: el Semanario sale el viernes; si la tarea se reanuda otro día
+  # (por ejemplo, tras el límite de uso), se toma el último viernes, no el día actual.
+  if [ "$MODO" = viernes ]; then HOY="$(date -d "$HOY -$(( ($(date -d "$HOY" +%u) + 2) % 7 )) days" +%F)"; fi
+fi
 d() { date -d "$HOY $1" +%F; }
 dow=$(date -d "$HOY" +%u)   # 1=lunes ... 7=domingo
 CORTE=""
