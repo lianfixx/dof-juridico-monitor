@@ -680,3 +680,34 @@ def test_la_instruccion_del_lector_lleva_la_escala_de_relevancia(tmp_path):
     assert {"politica", "social"} <= set(la.E_LECTOR["properties"]["publicaciones"]["items"]["properties"]["materias"]["items"]["enum"])
     estado = la.correr(montar(tmp_path), True, 8.0, 30, 1, "claude-sonnet-5-5", "claude-opus-5-5")
     assert estado["estado"] == "SECO" and estado["escala_relevancia"] is True
+
+
+def test_linea_copiada_con_el_principio_cambiado_vale():
+    texto = ("<<<PÁGINA 24>>>\nDichos mecanismos deberán respetar las atribuciones en materia de comunicación social de las\n"
+             "instituciones participantes y de las unidades administrativas competentes de la Secretaría, así como lo\n"
+             "dispuesto en la Ley General de Comunicación Social.\n")
+    # El lector copió la penúltima línea con el principio cambiado (caso real del 14/12/2026).
+    assert la.coincide_final("aplicables a las unidades administrativas competentes de la Secretaría, así como lo", texto)
+    assert not la.coincide_final("Una línea cualquiera que termina distinto, así como lo otro", texto)
+    assert not la.coincide_final("otra cosa, así como lo", texto)                     # final común corto: no basta
+
+
+def test_relectura_peor_no_borra_la_lectura_anterior(tmp_path, monkeypatch):
+    dest = montar(tmp_path)
+    docs, _ = la.universo(dest)
+    blq = la.bloques_de(docs[0], 10)[0][0]
+    vieja = la.comprobar(docs[0], blq, {"ultima_linea": "Esta línea no existe en el bloque de ninguna manera.",
+                                         "publicaciones": [pub("5700001", 1, 7, []), pub("5700002", 1, 7, [])]})
+    assert vieja["estado"] == "ULTIMA_LINEA_NO_COINCIDE" and len(vieja["publicaciones"]) == 2
+    (dest / "notas").mkdir()
+    (dest / "notas" / "05012026-MAT_p0001-0007.json").write_text(json.dumps(vieja))
+
+    def vacio(modelo, sistema, usuario, esquema, max_tokens):
+        if esquema is None:
+            return "## Candidatas a la tabla del reporte", USO
+        return {"ultima_linea": "Otra línea que tampoco existe en el bloque.", "publicaciones": []}, USO
+    monkeypatch.setattr(la, "llamar", vacio)
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    nota = json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())
+    assert est["estado"] == "PARCIAL" and len(nota["publicaciones"]) == 2   # se conservan las dos publicaciones
+    assert est["titulos_del_indice_sin_nota"] == 0
