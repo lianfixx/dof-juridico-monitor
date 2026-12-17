@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-17: la última línea de la capa de texto vale aunque la página traiga OCR
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); reparación hecha por un subagente Fable y revisada por la guardia.
+- Hecho que lo motiva: el 16/12/2026, en un anexo de 193 páginas con OCR en todas, un bloque quedó en `ULTIMA_LINEA_NO_COINCIDE` y la entrega en `PARCIAL`. Cada página viaja como capa de texto del PDF, la línea `[OCR de la página n; …]` y el texto del OCR. El lector (lote y llamada directa) copió como última línea el pie impreso de la última página, que es la última línea de su capa de texto; `coincide_final` lo rechazó porque las ocho líneas finales del bloque caían todas dentro del OCR, que reordena las columnas y termina en otra línea. La lectura estaba completa; costó 33 minutos y unos 1.8 USD más, hasta que otra corrida releyó el bloque.
+- Cambio: `coincide_final` acepta también, con las mismas reglas (idéntica si es corta; parte, final común o casi igual si es larga), una línea que esté entre las ocho últimas de la capa de texto de la última página del bloque, es decir, entre su marcador `<<<PÁGINA n>>>` y su línea `[OCR de la página n; …]`. Solo de la última página y solo si trae OCR anexado; de las páginas anteriores no vale nada. La comparación pasó a una función auxiliar (`_esta_entre`) que usan las dos listas de líneas; lo demás del lector no cambia.
+- Verificación: prueba nueva en `tests/test_lector_api.py`, con texto sintético, que falla sin el cambio y pasa con él; incluye los casos que siguen sin valer (pie de una página anterior, línea de la última página fuera de sus líneas finales, número parecido, última página sin OCR); 134 pruebas. No se probó con el bloque real.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-15: un bloque que sale vacío en llamada directa se lee en mitades
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); reparación hecha por un subagente Fable y revisada por la guardia.

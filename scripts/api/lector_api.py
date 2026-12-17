@@ -499,20 +499,19 @@ def _final_comun(a: str, b: str) -> int:
     return n
 
 
-def coincide_final(dicha: str, texto: str) -> bool:
-    """¿La línea que el lector dio como última está entre las líneas finales del bloque?
+def _capa_de_texto_de_ultima_pagina(texto: str) -> str:
+    """La capa de texto de la última página del bloque, si esa página trae OCR anexado: el tramo entre el
+    último marcador «<<<PÁGINA n>>>» y la línea «[OCR de la página n; …]» de esa misma página. Si no, cadena vacía."""
+    marcas = list(re.finditer(r"(?m)^<<<PÁGINA (\d+)>>>[ \t]*$", texto))
+    if not marcas:
+        return ""
+    resto = texto[marcas[-1].end():]
+    ocr = re.search(rf"(?m)^\[OCR de la página {marcas[-1].group(1)}; [^\n]*\]$", resto)
+    return resto[:ocr.start()] if ocr else ""
 
-    Una línea corta (número de página) debe ser idéntica a una de ellas; una larga puede ser parte de
-    una o abarcar varias. Un bloque sin texto se da por bueno solo si el lector tampoco dio línea.
-    Si la última página del bloque está en blanco, su marcador «<<<PÁGINA n>>>» también vale (y solo el suyo).
-    """
-    a, cola = norm(dicha), [norm(x) for x in lineas_finales(texto)]
-    if not cola:
-        return a == ""
-    if not a:
-        return False
-    if _marcador_de_ultima_pagina_en_blanco(dicha, texto):
-        return True
+
+def _esta_entre(a: str, cola: list[str]) -> bool:
+    """¿La línea `a` (ya normalizada, no vacía) coincide con alguna de las líneas finales `cola` (normalizadas)?"""
     if a in cola:
         return True
     if len(a) < 12:
@@ -524,6 +523,28 @@ def coincide_final(dicha: str, texto: str) -> bool:
         return True
     # Texto de OCR que el lector «corrigió» al copiar: casi igual a una de las líneas finales.
     return any(len(b) >= 12 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85 for b in cola)
+
+
+def coincide_final(dicha: str, texto: str) -> bool:
+    """¿La línea que el lector dio como última está entre las líneas finales del bloque?
+
+    Una línea corta (número de página) debe ser idéntica a una de ellas; una larga puede ser parte de
+    una o abarcar varias. Un bloque sin texto se da por bueno solo si el lector tampoco dio línea.
+    Si la última página del bloque está en blanco, su marcador «<<<PÁGINA n>>>» también vale (y solo el suyo).
+    Si la última página trae OCR anexado, valen también, con las mismas reglas, las líneas finales de su
+    capa de texto (lo que va antes de su marcador de OCR); de las páginas anteriores, nada.
+    """
+    a, cola = norm(dicha), [norm(x) for x in lineas_finales(texto)]
+    if not cola:
+        return a == ""
+    if not a:
+        return False
+    if _marcador_de_ultima_pagina_en_blanco(dicha, texto):
+        return True
+    if _esta_entre(a, cola):
+        return True
+    capa = [norm(x) for x in lineas_finales(_capa_de_texto_de_ultima_pagina(texto))]
+    return bool(capa) and _esta_entre(a, capa)
 
 
 def es_tabla_numerica(doc: dict, blq: dict) -> bool:

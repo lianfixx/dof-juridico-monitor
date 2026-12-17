@@ -197,6 +197,55 @@ def test_ultima_pagina_en_blanco_vale_su_marcador():
     assert not la.coincide_final("<<<PÁGINA 42>>>", con_texto)             # la última página sí tiene texto
 
 
+def test_ultima_linea_de_la_capa_de_texto_vale_si_la_ultima_pagina_trae_ocr():
+    # Última página con capa de texto y, después, su OCR (que reordena y llena más de ocho líneas):
+    # el lector copia la última línea de la capa de texto, justo antes del marcador de OCR.
+    def marca(n):
+        return f"[OCR de la página {n}; texto reconocido de imagen, puede traer errores]"
+
+    # Líneas bien distintas entre sí, para que ninguna pase por «casi igual» a otra.
+    palabras = ["alfa", "barco", "cedro", "dalia", "espiga", "farol", "granito", "hiedra", "jazmín", "kiosco",
+                "laurel", "mármol", "nogal", "olivo", "piedra", "quetzal", "roble", "sauce", "trigo", "uva"]
+
+    def renglon(n, k, tipo):
+        base = n * 7 + k * 3 + (5 if tipo == "ocr" else 0)
+        return " ".join(palabras[(base + d * (k + n)) % len(palabras)] for d in range(6)) + f" {tipo} {n}-{k}"
+
+    def capa(n):
+        return "\n".join([f"Encabezado ficticio número {n} de prueba"] + [renglon(n, k, "capa") for k in range(1, 11)]
+                         + [f"Página {n} de 9"])
+
+    def ocr(n):
+        return "\n".join(renglon(n, k, "ocr") for k in range(1, 11))
+
+    paginas = [f"{capa(n)}\n{marca(n)}\n{ocr(n)}" for n in (1, 2, 3)]
+    texto = la._bloque("anexo_x", 1, paginas)["texto"]
+    assert "Página 3 de 9" not in la.lineas_finales(texto)                  # las ocho últimas caen dentro del OCR
+    assert la.coincide_final("Página 3 de 9", texto)                        # el pie impreso de la última página
+    assert la.coincide_final(renglon(3, 10, "capa"), texto)                 # otra de sus líneas finales
+    assert la.coincide_final(renglon(3, 10, "ocr"), texto)                  # la última del OCR, como hoy
+    assert not la.coincide_final("Página 2 de 9", texto)                    # el pie de una página anterior
+    assert not la.coincide_final(renglon(2, 10, "capa"), texto)             # ni otra línea de una página anterior
+    assert not la.coincide_final("Página 3 de 90", texto)                   # una línea corta debe ser idéntica
+    assert not la.coincide_final("Página 3 de", texto)
+    assert not la.coincide_final("Encabezado ficticio número 3 de prueba", texto)   # de la última página, pero no de su final
+    assert not la.coincide_final(renglon(3, 1, "capa"), texto)
+    assert not la.coincide_final(renglon(3, 1, "ocr"), texto)               # ni una del OCR fuera de las ocho últimas
+    assert not la.coincide_final("", texto)
+    # El marcador de OCR de una página anterior no cuenta como el de la última.
+    cierre = "\n".join(f"{palabras[k]} {palabras[k + 9]} cierre sin imagen {k}" for k in range(1, 10))
+    solo_antes = la._bloque("anexo_x", 1, paginas[:2] + [capa(3) + "\n" + cierre])["texto"]
+    assert not la.coincide_final("Página 3 de 9", solo_antes)
+    assert not la.coincide_final("Página 2 de 9", solo_antes)
+    assert la.coincide_final(cierre.splitlines()[-1], solo_antes)
+    # Sin OCR en la última página, nada cambia: solo valen las ocho últimas líneas del bloque.
+    sin_ocr = la._bloque("anexo_x", 1, [capa(1), capa(2), capa(3)])["texto"]
+    assert la.coincide_final("Página 3 de 9", sin_ocr)
+    assert not la.coincide_final("Página 2 de 9", sin_ocr)
+    assert not la.coincide_final("Encabezado ficticio número 3 de prueba", sin_ocr)
+    assert not la.coincide_final(renglon(3, 1, "capa"), sin_ocr)
+
+
 def test_un_bloque_con_error_no_tumba_la_corrida(tmp_path, monkeypatch):
     dest = montar(tmp_path)
     bueno = lector_bueno()
