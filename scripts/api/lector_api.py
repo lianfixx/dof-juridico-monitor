@@ -521,8 +521,11 @@ def _esta_entre(a: str, cola: list[str]) -> bool:
     # Línea larga copiada con el principio cambiado: comparte un final largo con una de las líneas finales.
     if any(len(b) >= 30 and _final_comun(a, b) >= max(30, int(0.6 * len(a))) for b in cola):
         return True
-    # Texto de OCR que el lector «corrigió» al copiar: casi igual a una de las líneas finales.
-    return any(len(b) >= 12 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85 for b in cola)
+    # Texto de OCR que el lector «corrigió» al copiar: casi igual a una de las líneas finales. Los números deben
+    # ser los mismos: «Página 88 de 193» se parece a «Página 89 de 193», pero es el pie de otra página.
+    numeros = re.findall(r"\d+", a)
+    return any(len(b) >= 12 and re.findall(r"\d+", b) == numeros
+               and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85 for b in cola)
 
 
 def coincide_final(dicha: str, texto: str) -> bool:

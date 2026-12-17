@@ -246,6 +246,36 @@ def test_ultima_linea_de_la_capa_de_texto_vale_si_la_ultima_pagina_trae_ocr():
     assert not la.coincide_final(renglon(3, 1, "capa"), sin_ocr)
 
 
+def test_casi_igual_exige_los_mismos_numeros():
+    # Un pie largo («Página 12 de 190») se parece mucho al de la página siguiente: casi igual no basta
+    # si los números difieren, porque aceptaría a un lector que se detuvo una página antes.
+    def marca(n):
+        return f"[OCR de la página {n}; texto reconocido de imagen, puede traer errores]"
+
+    palabras = ["alfa", "barco", "cedro", "dalia", "espiga", "farol", "granito", "hiedra", "jazmín", "kiosco"]
+
+    def cuerpo(n, tipo):
+        return "\n".join(f"{palabras[(n + k) % 10]} {palabras[(n * 3 + k * 7) % 10]} {palabras[k % 10]} {tipo}"
+                         for k in range(1, 11))
+
+    def capa(n):
+        return f"{cuerpo(n, 'capa')}\nPágina {n} de 190"
+
+    con_ocr = la._bloque("anexo_x", 11, [f"{capa(n)}\n{marca(n)}\n{cuerpo(n, 'imagen')}" for n in (11, 12, 13)])["texto"]
+    assert la.coincide_final("Página 13 de 190", con_ocr)                  # el pie de la última página
+    assert not la.coincide_final("Página 12 de 190", con_ocr)              # el de la penúltima, aunque la última traiga OCR
+    assert not la.coincide_final("Página 13 de 193", con_ocr)
+    sin_ocr = la._bloque("anexo_x", 11, [capa(n) for n in (11, 12, 13)])["texto"]
+    assert la.coincide_final("Página 13 de 190", sin_ocr)                  # la última línea real del bloque
+    assert not la.coincide_final("Página 12 de 190", sin_ocr)              # el pie de la penúltima, sin OCR
+    assert not la.coincide_final("Página 2 de 9", "<<<PÁGINA 2>>>\nTexto.\nPágina 2 de 9\n<<<PÁGINA 3>>>\n"
+                                 + "\n".join(f"{palabras[k]} relleno" for k in range(9)) + "\nPágina 3 de 9")
+    # El OCR corregido al copiar sigue valiendo cuando los números son los mismos.
+    final = "<<<PÁGINA 17>>>\nARTÍCULO 9. Texto final del lineamiento de prueba.\nLic. Nombre Ficticio Maza\n17\n"
+    assert la.coincide_final("ARTICULO 9. Texto final del lineamiento de prueba", final)
+    assert not la.coincide_final("ARTICULO 8. Texto final del lineamiento de prueba", final)
+
+
 def test_un_bloque_con_error_no_tumba_la_corrida(tmp_path, monkeypatch):
     dest = montar(tmp_path)
     bueno = lector_bueno()

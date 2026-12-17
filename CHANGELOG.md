@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-17: la regla de «casi igual» exige los mismos números
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); ajuste pedido por la guardia al revisar la reparación anterior del mismo día y hecho por un subagente Fable.
+- Hecho que lo motiva: al revisar la reparación anterior con el bloque real, la guardia vio que `coincide_final` también aceptaba el pie de la penúltima página («Página 88 de 193» por «Página 89 de 193») por la regla de «casi igual» (semejanza 0.92 contra 0.85). Eso daría por bueno a un lector que se hubiera detenido una página antes. La regla ya lo permitía sin OCR, cuando el pie es la última línea del bloque; la reparación anterior lo extendió a la capa de texto.
+- Cambio: en `_esta_entre`, la regla de semejanza de 0.85 solo vale si las dos líneas traen las mismas secuencias de dígitos. Las demás reglas (idéntica, parte de una, abarca varias, final común) no cambian. Corrige y completa la entrada anterior, que no se reescribe.
+- Verificación: prueba nueva en `tests/test_lector_api.py` (`test_casi_igual_exige_los_mismos_numeros`), con texto sintético, que falla sin el cambio y pasa con él: el pie largo de la penúltima página no vale con OCR en la última página ni sin OCR, y el OCR corregido al copiar sigue valiendo cuando los números son los mismos; 135 pruebas. El subagente no lo probó con el bloque real.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-17: la última línea de la capa de texto vale aunque la página traiga OCR
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); reparación hecha por un subagente Fable y revisada por la guardia.
