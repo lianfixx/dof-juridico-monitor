@@ -235,7 +235,8 @@ def test_ultima_linea_de_la_capa_de_texto_vale_si_la_ultima_pagina_trae_ocr():
     # El marcador de OCR de una página anterior no cuenta como el de la última.
     cierre = "\n".join(f"{palabras[k]} {palabras[k + 9]} cierre sin imagen {k}" for k in range(1, 10))
     solo_antes = la._bloque("anexo_x", 1, paginas[:2] + [capa(3) + "\n" + cierre])["texto"]
-    assert not la.coincide_final("Página 3 de 9", solo_antes)
+    assert not la.coincide_final(renglon(3, 10, "capa"), solo_antes)       # sin OCR en la última, su capa no cuenta aparte
+    assert la.coincide_final("Página 3 de 9", solo_antes)                   # pero su pie sí vale, por la regla del pie (16/12)
     assert not la.coincide_final("Página 2 de 9", solo_antes)
     assert la.coincide_final(cierre.splitlines()[-1], solo_antes)
     # Sin OCR en la última página, nada cambia: solo valen las ocho últimas líneas del bloque.
@@ -861,3 +862,14 @@ def test_mitades_que_siguen_sin_publicaciones_terminan_y_quedan_con_problema(tmp
     assert vistos == ["1 a 4", "1 a 2", "1 a 1", "1 a 1", "2 a 2", "2 a 2", "3 a 4", "3 a 3", "3 a 3", "4 a 4", "4 a 4"]
     assert est["estado"] == "PARCIAL" and len(est["bloques_con_problema"]) == 4
     assert all("SIN_PUBLICACIONES" in p for p in est["bloques_con_problema"])
+
+
+def test_pie_de_la_ultima_pagina_vale_aunque_no_quede_al_final():
+    # Caso real del 16/12/2026: tabla de peritos extraída por columnas; el pie queda a media página.
+    texto = ("<<<PÁGINA 88>>>\nZepeda Lau Erika\nPágina 88 de 193\n<<<PÁGINA 89>>>\nCorona Gahbler Gerardo\n"
+             "P.0067-2018\n\nPágina 89 de 193\n\nUNIDAD DE PERITOS JUDICIALES\n" + "PRIMER CIRCUITO\n(CIUDAD DE MÉXICO)\n" * 6 +
+             "TERCER CIRCUITO\n(ESTADO DE JALISCO)\n" * 3)
+    assert la.coincide_final("Página 89 de 193", texto)
+    assert la.coincide_final("página 89 de 193", texto)
+    assert not la.coincide_final("Página 88 de 193", texto)          # pie de una página anterior
+    assert not la.coincide_final("Página 89 de 193", texto.replace("Página 89 de 193", ""))  # pie que no está
