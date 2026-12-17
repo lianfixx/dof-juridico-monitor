@@ -491,6 +491,19 @@ def _marcador_de_ultima_pagina_en_blanco(dicha: str, texto: str) -> bool:
     return not lineas_finales(texto[marcas[-1].end():], 1)
 
 
+def _pie_de_la_ultima_pagina(dicha: str, texto: str) -> bool:
+    """¿`dicha` es el pie «Página n de m» de la última página del bloque y está en esa página?
+
+    En tablas extraídas por columnas el pie de página no queda al final del texto, aunque sea la última línea visible.
+    """
+    m = re.fullmatch(r"\s*p[aá]gina\s+(\d+)\s+de\s+(\d+)\s*", dicha, flags=re.IGNORECASE)
+    marcas = list(re.finditer(r"(?m)^<<<PÁGINA (\d+)>>>[ \t]*$", texto))
+    if not m or not marcas or marcas[-1].group(1) != m.group(1):
+        return False
+    a = norm(dicha)
+    return any(norm(x) == a for x in texto[marcas[-1].end():].splitlines())
+
+
 def _final_comun(a: str, b: str) -> int:
     """Cuántos caracteres comparten `a` y `b` al final."""
     n = 0
@@ -505,13 +518,14 @@ def coincide_final(dicha: str, texto: str) -> bool:
     Una línea corta (número de página) debe ser idéntica a una de ellas; una larga puede ser parte de
     una o abarcar varias. Un bloque sin texto se da por bueno solo si el lector tampoco dio línea.
     Si la última página del bloque está en blanco, su marcador «<<<PÁGINA n>>>» también vale (y solo el suyo).
+    También vale el pie «Página n de m» de la última página, si está en ella (tablas extraídas por columnas).
     """
     a, cola = norm(dicha), [norm(x) for x in lineas_finales(texto)]
     if not cola:
         return a == ""
     if not a:
         return False
-    if _marcador_de_ultima_pagina_en_blanco(dicha, texto):
+    if _marcador_de_ultima_pagina_en_blanco(dicha, texto) or _pie_de_la_ultima_pagina(dicha, texto):
         return True
     if a in cola:
         return True
