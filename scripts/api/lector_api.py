@@ -992,14 +992,17 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
                 return hechas, faltan
         return [], [b]
 
-    def dividir(b: dict, prof: int, acum: dict) -> list[dict] | None:
+    def divisible(b: dict, prof: int) -> bool:
+        return prof < MAX_DIVISIONES and bool(partir(b))
+
+    def dividir(b: dict, prof: int, acum: dict, motivo: str = "respuesta cortada por longitud") -> list[dict] | None:
         mitades = partir(b) if prof < MAX_DIVISIONES else []
         if not mitades:
             hoja(fallida(b, "ERROR_API", "respuesta cortada por longitud y el bloque ya no se puede dividir", acum))
             return None
         guardar({"doc": b["doc"], "ini": b["ini"], "fin": b["fin"], "sha256_texto": b["sha256"], "estado": "DIVIDIDO",
                  "partes": [[m["ini"], m["fin"]] for m in mitades], "publicaciones": [], "uso": acum,
-                 "avisos": ["respuesta cortada por longitud; se leyó en dos mitades"]})
+                 "avisos": [f"{motivo}; se leyó en dos mitades"]})
         with candado:
             usos["divididos"] += 1
         return mitades
@@ -1050,6 +1053,12 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
                 nota = dict(nota, uso=dict(acum), avisos=list(nota.get("avisos") or []) +
                             ["la repetición salió con menos publicaciones; se conserva la lectura anterior"])
                 continue
+            # Texto con contenido y cero publicaciones: repetir la misma petición no cambia nada (medido el 15/12/2026).
+            # Se lee en dos mitades, como una respuesta cortada. Si ya no se puede partir, sigue como antes.
+            if nueva["estado"] == "SIN_PUBLICACIONES" and modelo == m_lector and divisible(b, prof):
+                for m in dividir(b, prof, acum, "lectura directa sin publicaciones") or []:
+                    directo(m, 2, prof + 1)
+                return
             nota = nueva
             if nota["estado"] == "INTEGRO":
                 break
