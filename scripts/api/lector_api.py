@@ -512,21 +512,19 @@ def _final_comun(a: str, b: str) -> int:
     return n
 
 
-def coincide_final(dicha: str, texto: str) -> bool:
-    """¿La línea que el lector dio como última está entre las líneas finales del bloque?
+def _capa_de_texto_de_ultima_pagina(texto: str) -> str:
+    """La capa de texto de la última página del bloque, si esa página trae OCR anexado: el tramo entre el
+    último marcador «<<<PÁGINA n>>>» y la línea «[OCR de la página n; …]» de esa misma página. Si no, cadena vacía."""
+    marcas = list(re.finditer(r"(?m)^<<<PÁGINA (\d+)>>>[ \t]*$", texto))
+    if not marcas:
+        return ""
+    resto = texto[marcas[-1].end():]
+    ocr = re.search(rf"(?m)^\[OCR de la página {marcas[-1].group(1)}; [^\n]*\]$", resto)
+    return resto[:ocr.start()] if ocr else ""
 
-    Una línea corta (número de página) debe ser idéntica a una de ellas; una larga puede ser parte de
-    una o abarcar varias. Un bloque sin texto se da por bueno solo si el lector tampoco dio línea.
-    Si la última página del bloque está en blanco, su marcador «<<<PÁGINA n>>>» también vale (y solo el suyo).
-    También vale el pie «Página n de m» de la última página, si está en ella (tablas extraídas por columnas).
-    """
-    a, cola = norm(dicha), [norm(x) for x in lineas_finales(texto)]
-    if not cola:
-        return a == ""
-    if not a:
-        return False
-    if _marcador_de_ultima_pagina_en_blanco(dicha, texto) or _pie_de_la_ultima_pagina(dicha, texto):
-        return True
+
+def _esta_entre(a: str, cola: list[str]) -> bool:
+    """¿La línea `a` (ya normalizada, no vacía) coincide con alguna de las líneas finales `cola` (normalizadas)?"""
     if a in cola:
         return True
     if len(a) < 12:
@@ -536,8 +534,34 @@ def coincide_final(dicha: str, texto: str) -> bool:
     # Línea larga copiada con el principio cambiado: comparte un final largo con una de las líneas finales.
     if any(len(b) >= 30 and _final_comun(a, b) >= max(30, int(0.6 * len(a))) for b in cola):
         return True
-    # Texto de OCR que el lector «corrigió» al copiar: casi igual a una de las líneas finales.
-    return any(len(b) >= 12 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85 for b in cola)
+    # Texto de OCR que el lector «corrigió» al copiar: casi igual a una de las líneas finales. Los números deben
+    # ser los mismos: «Página 88 de 193» se parece a «Página 89 de 193», pero es el pie de otra página.
+    numeros = re.findall(r"\d+", a)
+    return any(len(b) >= 12 and re.findall(r"\d+", b) == numeros
+               and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85 for b in cola)
+
+
+def coincide_final(dicha: str, texto: str) -> bool:
+    """¿La línea que el lector dio como última está entre las líneas finales del bloque?
+
+    Una línea corta (número de página) debe ser idéntica a una de ellas; una larga puede ser parte de
+    una o abarcar varias. Un bloque sin texto se da por bueno solo si el lector tampoco dio línea.
+    Si la última página del bloque está en blanco, su marcador «<<<PÁGINA n>>>» también vale (y solo el suyo).
+    Si la última página trae OCR anexado, valen también, con las mismas reglas, las líneas finales de su
+    capa de texto (lo que va antes de su marcador de OCR); de las páginas anteriores, nada.
+    También vale el pie «Página n de m» de la última página, si está en ella (tablas extraídas por columnas).
+    """
+    a, cola = norm(dicha), [norm(x) for x in lineas_finales(texto)]
+    if not cola:
+        return a == ""
+    if not a:
+        return False
+    if _marcador_de_ultima_pagina_en_blanco(dicha, texto) or _pie_de_la_ultima_pagina(dicha, texto):
+        return True
+    if _esta_entre(a, cola):
+        return True
+    capa = [norm(x) for x in lineas_finales(_capa_de_texto_de_ultima_pagina(texto))]
+    return bool(capa) and _esta_entre(a, capa)
 
 
 def es_tabla_numerica(doc: dict, blq: dict) -> bool:
@@ -992,14 +1016,17 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
                 return hechas, faltan
         return [], [b]
 
-    def dividir(b: dict, prof: int, acum: dict) -> list[dict] | None:
+    def divisible(b: dict, prof: int) -> bool:
+        return prof < MAX_DIVISIONES and bool(partir(b))
+
+    def dividir(b: dict, prof: int, acum: dict, motivo: str = "respuesta cortada por longitud") -> list[dict] | None:
         mitades = partir(b) if prof < MAX_DIVISIONES else []
         if not mitades:
             hoja(fallida(b, "ERROR_API", "respuesta cortada por longitud y el bloque ya no se puede dividir", acum))
             return None
         guardar({"doc": b["doc"], "ini": b["ini"], "fin": b["fin"], "sha256_texto": b["sha256"], "estado": "DIVIDIDO",
                  "partes": [[m["ini"], m["fin"]] for m in mitades], "publicaciones": [], "uso": acum,
-                 "avisos": ["respuesta cortada por longitud; se leyó en dos mitades"]})
+                 "avisos": [f"{motivo}; se leyó en dos mitades"]})
         with candado:
             usos["divididos"] += 1
         return mitades
@@ -1050,6 +1077,12 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
                 nota = dict(nota, uso=dict(acum), avisos=list(nota.get("avisos") or []) +
                             ["la repetición salió con menos publicaciones; se conserva la lectura anterior"])
                 continue
+            # Texto con contenido y cero publicaciones: repetir la misma petición no cambia nada (medido el 15/12/2026).
+            # Se lee en dos mitades, como una respuesta cortada. Si ya no se puede partir, sigue como antes.
+            if nueva["estado"] == "SIN_PUBLICACIONES" and modelo == m_lector and divisible(b, prof):
+                for m in dividir(b, prof, acum, "lectura directa sin publicaciones") or []:
+                    directo(m, 2, prof + 1)
+                return
             nota = nueva
             if nota["estado"] == "INTEGRO":
                 break
