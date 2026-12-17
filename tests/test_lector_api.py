@@ -711,3 +711,14 @@ def test_relectura_peor_no_borra_la_lectura_anterior(tmp_path, monkeypatch):
     nota = json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())
     assert est["estado"] == "PARCIAL" and len(nota["publicaciones"]) == 2   # se conservan las dos publicaciones
     assert est["titulos_del_indice_sin_nota"] == 0
+
+
+def test_pie_de_la_ultima_pagina_vale_aunque_no_quede_al_final():
+    # Caso real del 16/12/2026: tabla de peritos extraída por columnas; el pie queda a media página.
+    texto = ("<<<PÁGINA 88>>>\nZepeda Lau Erika\nPágina 88 de 193\n<<<PÁGINA 89>>>\nCorona Gahbler Gerardo\n"
+             "P.0067-2018\n\nPágina 89 de 193\n\nUNIDAD DE PERITOS JUDICIALES\n" + "PRIMER CIRCUITO\n(CIUDAD DE MÉXICO)\n" * 6 +
+             "TERCER CIRCUITO\n(ESTADO DE JALISCO)\n" * 3)
+    assert la.coincide_final("Página 89 de 193", texto)
+    assert la.coincide_final("página 89 de 193", texto)
+    assert not la.coincide_final("Página 88 de 193", texto)          # pie de una página anterior
+    assert not la.coincide_final("Página 89 de 193", texto.replace("Página 89 de 193", ""))  # pie que no está

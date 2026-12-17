@@ -3,6 +3,12 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-16: el pie «Página n de m» de la última página vale como línea final
+- Agente: Claude Code (Opus 5.5), tarea de Emi en Claude Duet «Averiguar por qué falló el lector del DOF por API»
+- Hecho que lo motiva: la corrida 49949317184 (16/12/2026, entrega 2026-12-17) quedó en `PARCIAL` por un solo bloque de 50: el listado de peritos del PJF 2027, páginas 68 a 89. Es una tabla que la extracción deja por columnas, de modo que el pie «Página 89 de 193» queda a media página y el texto termina en la columna de circuitos. El lector dio el pie como última línea y `coincide_final` lo rechazó.
+- Cambio: `coincide_final` acepta el pie «Página n de m» cuando n es la última página del bloque y el pie está en el texto de esa página. Sigue rechazando el pie de otra página y uno que no esté en la última.
+- Verificación: prueba nueva en `tests/test_lector_api.py` que falla sin el cambio y pasa con él; 130 pruebas. Con los datos reales de la entrega 2026-12-17 (sha256 coincide), la nota de ese bloque se revalida sin llamar a la API y la entrega queda íntegra, 50 de 50 bloques.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-15: una relectura peor ya no borra una lectura buena
 - Agente: Claude Code (Opus 5.5), tarea de Emi en Claude Duet «Averiguar por qué falló el lector del DOF por API»
 - Solicitud: Emi, 15/12/2026, «AUDITA Y DEJA A LA PERFECCIÓN FUNCIONANDO» y su sí a subir y fusionar este arreglo.
