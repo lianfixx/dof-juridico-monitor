@@ -890,3 +890,74 @@ def test_la_continuacion_del_control_hereda_el_codigo_de_la_publicacion_abierta(
     n1c = la.comprobar(doc, b1, {"ultima_linea": la.ultima_linea_real(b1["texto"]), "publicaciones": [pub("5700002", 1, 5, [])]})
     notas, heredados = la.heredar_codigos([n1c, n2])
     assert heredados == 0 and notas[1]["publicaciones"][0]["codigo"] == ""
+
+
+def lector_vacio_en(rotulo, vistos):
+    """Lector que da la última línea correcta y ninguna publicación para el bloque `rotulo`; lo demás lo lee bien."""
+    bueno = lector_bueno()
+
+    def f(modelo, sistema, usuario, esquema, max_tokens):
+        obj, uso = bueno(modelo, sistema, usuario, esquema, max_tokens)
+        if esquema is not None:
+            vistos.append(usuario.split("Páginas ", 1)[1].split(" de ", 1)[0])
+            if rotulo is None or f"Páginas {rotulo} de" in usuario:
+                obj["publicaciones"] = []
+        return obj, uso
+    return f
+
+
+def test_lectura_directa_sin_publicaciones_parte_el_bloque(tmp_path, monkeypatch):
+    dest = montar(tmp_path)
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en("1 a 7", vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert vistos == ["1 a 7", "1 a 3", "4 a 7"]  # la misma petición no se repite: se lee en mitades
+    assert est["estado"] == "INTEGRO" and est["bloques_con_problema"] == [] and est["bloques_divididos"] == 1
+    assert est["bloques_leidos"] == 2 and est["costo_lectura_usd"] == 0.012  # la respuesta vacía también se cobró
+    nota = json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())
+    assert nota["estado"] == "DIVIDIDO" and nota["partes"] == [[1, 3], [4, 7]] and "sin publicaciones" in nota["avisos"][0]
+    for mitad in ("p0001-0003", "p0004-0007"):
+        hoja = json.loads((dest / "notas" / f"05012026-MAT_{mitad}.json").read_text())
+        assert hoja["estado"] == "INTEGRO" and len(hoja["publicaciones"]) == 2
+    # Al reanudar no se vuelve a pagar ni el bloque vacío ni sus mitades.
+    vistos.clear()
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert vistos == [] and est["bloques_reutilizados"] == 2 and est["estado"] == "INTEGRO"
+
+
+def test_nota_sin_publicaciones_en_disco_se_recupera_en_mitades(tmp_path, monkeypatch):
+    dest = montar(tmp_path)
+    docs, _ = la.universo(dest)
+    blq = la.bloques_de(docs[0], 10)[0][0]
+    mala = la.comprobar(docs[0], blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]), "publicaciones": []})
+    assert mala["estado"] == "SIN_PUBLICACIONES" and mala["publicaciones"] == []  # como quedó el 15/12/2026
+    (dest / "notas").mkdir()
+    (dest / "notas" / "05012026-MAT_p0001-0007.json").write_text(json.dumps(mala))
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en("1 a 7", vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5", lote=True)  # un solo pendiente: no hay lote
+    assert vistos == ["1 a 7", "1 a 3", "4 a 7"] and est["lote"]["estado"] == "no usado"
+    assert est["estado"] == "INTEGRO" and est["bloques_con_problema"] == []
+    assert json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())["estado"] == "DIVIDIDO"
+
+
+def test_bloque_de_una_pagina_sin_publicaciones_queda_con_problema_sin_bucle(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=["Texto largo de prueba con un acuerdo. " * 20 + "\nÚltima línea real del bloque."])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en(None, vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert vistos == ["1 a 1", "1 a 1"]  # como antes: una repetición y nada más
+    assert est["estado"] == "PARCIAL" and "SIN_PUBLICACIONES" in est["bloques_con_problema"][0]
+    assert json.loads((dest / "notas" / "05012026-MAT_p0001-0001.json").read_text())["estado"] == "SIN_PUBLICACIONES"
+
+
+def test_mitades_que_siguen_sin_publicaciones_terminan_y_quedan_con_problema(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=["Texto largo de prueba con un acuerdo. " * 20 + f"\nÚltima línea real de la página {n}."
+                                     for n in range(1, 5)])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en(None, vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    # 1-4 → 1-2 y 3-4 → páginas sueltas, cada una con su repetición; no hay más que partir.
+    assert vistos == ["1 a 4", "1 a 2", "1 a 1", "1 a 1", "2 a 2", "2 a 2", "3 a 4", "3 a 3", "3 a 3", "4 a 4", "4 a 4"]
+    assert est["estado"] == "PARCIAL" and len(est["bloques_con_problema"]) == 4
+    assert all("SIN_PUBLICACIONES" in p for p in est["bloques_con_problema"])
