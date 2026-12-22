@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-22: unión con la regla de tablas numéricas sin notas (pull request 43)
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); conflicto de este pull request con `main` después de la fusión del 43.
+- Hecho que lo motiva: el 43 cambió el punto 4 de «Cómo garantiza la lectura» (bloque sin publicaciones) y este pull request, con el 40 dentro, también.
+- Cambio: solo documentación y registro. Las dos reglas conviven sin choque: la del 43 actúa en `comprobar`, así que una tabla numérica pura con su última línea comprobada nunca llega a `SIN_PUBLICACIONES`; la del 40 (partir en mitades en llamada directa) solo actúa sobre lo que sí queda `SIN_PUBLICACIONES`. El punto 4 de `references/api.md` describe las dos.
+- Verificación: `python3 -m pytest -q` completo en verde (144).
+- Archivos: `references/api.md`, este registro.
 ### Lector por API — 2026-12-22: un bloque de tabla numérica que el lector no anota ya no deja la entrega en PARCIAL
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026)
@@ -10,11 +17,39 @@ Formato inspirado en Keep a Changelog. Versionado SemVer.
 - Cambio: función nueva `anotar_tabla_sin_notas`. Cuando un bloque no trae publicaciones, su última línea se comprobó y `es_tabla_numerica` lo confirma (todas las páginas con 90 % de dígitos o más, sin palabras normativas ni títulos del índice), el control registra el trozo de continuación (sin código, `completa_en_bloque` falso, tipo «otro», relevancia «ninguna», campos «no consta», sin citas, todas las páginas del bloque) con un aviso en la nota, y el bloque queda `INTEGRO`. `comprobar` la usa antes de poner `SIN_PUBLICACIONES`; `resolver` la usa para revalidar sin nueva llamada una nota en disco en `SIN_PUBLICACIONES` con el mismo sha256. `tabla_confirmada` no cambió: esa nota la cumple (un trozo, relevancia «ninguna»), así que una tabla que Haiku deja vacía ya no se relee con Sonnet; con más de dos trozos o relevancia alta o media se sigue releyendo. Un bloque que no es tabla pura sigue en `SIN_PUBLICACIONES` y una tabla con última línea que no coincide, en `ULTIMA_LINEA_NO_COINCIDE`. En el preliminar el trozo hereda el código de la publicación abierta del bloque anterior (`heredar_codigos`, sin cambios).
 - Verificación: ocho pruebas nuevas en `tests/test_lector_api.py`, con datos sintéticos (seis fallan sin el cambio; las otras dos fijan lo que no debe relajarse); 138 pruebas. Con una copia de los datos reales de la entrega 2026-12-22 y sin llamar a la API: el bloque está en el plan, su sha256 coincide con el de la nota, `es_tabla_numerica` da verdadero, la nota se revalida sin lectura nueva (100 de 100 bloques reutilizados, costo de lectura 0) y la entrega queda `INTEGRO`, sin bloques con problema.
 - Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
+### Lector por API — 2026-12-17: unión con la regla del pie (pull request 42)
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); conflicto de este pull request con `main` después de la fusión del 42.
+- Hecho que lo motiva: el 42 (sesión de Emi, fusionado el 17/12) resolvió el mismo bloque del 16/12 con otra regla: el pie «Página n de m» de la última página vale si está en ella. Las dos reglas se complementan (la del pie sirve sin OCR; la de la capa de texto, para cualquier línea final antes del OCR) y se conservan juntas.
+- Cambio: `coincide_final` aplica las dos. La prueba de la capa de texto ya no afirma que el pie de una última página sin OCR se rechace (ahora lo acepta la regla del pie) y comprueba lo mismo con otra línea de esa capa. La regla de «casi igual» con los mismos números sigue impidiendo aceptar el pie de la página anterior.
+- Verificación: `python3 -m pytest -q` completo en verde; con el bloque real, el pie de la página 89 vale y el de la 88 no.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
+### Lector por API — 2026-12-17: la regla de «casi igual» exige los mismos números
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); ajuste pedido por la guardia al revisar la reparación anterior del mismo día y hecho por un subagente Fable.
+- Hecho que lo motiva: al revisar la reparación anterior con el bloque real, la guardia vio que `coincide_final` también aceptaba el pie de la penúltima página («Página 88 de 193» por «Página 89 de 193») por la regla de «casi igual» (semejanza 0.92 contra 0.85). Eso daría por bueno a un lector que se hubiera detenido una página antes. La regla ya lo permitía sin OCR, cuando el pie es la última línea del bloque; la reparación anterior lo extendió a la capa de texto.
+- Cambio: en `_esta_entre`, la regla de semejanza de 0.85 solo vale si las dos líneas traen las mismas secuencias de dígitos. Las demás reglas (idéntica, parte de una, abarca varias, final común) no cambian. Corrige y completa la entrada anterior, que no se reescribe.
+- Verificación: prueba nueva en `tests/test_lector_api.py` (`test_casi_igual_exige_los_mismos_numeros`), con texto sintético, que falla sin el cambio y pasa con él: el pie largo de la penúltima página no vale con OCR en la última página ni sin OCR, y el OCR corregido al copiar sigue valiendo cuando los números son los mismos; 135 pruebas. El subagente no lo probó con el bloque real.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
+### Lector por API — 2026-12-17: la última línea de la capa de texto vale aunque la página traiga OCR
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); reparación hecha por un subagente Fable y revisada por la guardia.
+- Hecho que lo motiva: el 16/12/2026, en un anexo de 193 páginas con OCR en todas, un bloque quedó en `ULTIMA_LINEA_NO_COINCIDE` y la entrega en `PARCIAL`. Cada página viaja como capa de texto del PDF, la línea `[OCR de la página n; …]` y el texto del OCR. El lector (lote y llamada directa) copió como última línea el pie impreso de la última página, que es la última línea de su capa de texto; `coincide_final` lo rechazó porque las ocho líneas finales del bloque caían todas dentro del OCR, que reordena las columnas y termina en otra línea. La lectura estaba completa; costó 33 minutos y unos 1.8 USD más, hasta que otra corrida releyó el bloque.
+- Cambio: `coincide_final` acepta también, con las mismas reglas (idéntica si es corta; parte, final común o casi igual si es larga), una línea que esté entre las ocho últimas de la capa de texto de la última página del bloque, es decir, entre su marcador `<<<PÁGINA n>>>` y su línea `[OCR de la página n; …]`. Solo de la última página y solo si trae OCR anexado; de las páginas anteriores no vale nada. La comparación pasó a una función auxiliar (`_esta_entre`) que usan las dos listas de líneas; lo demás del lector no cambia.
+- Verificación: prueba nueva en `tests/test_lector_api.py`, con texto sintético, que falla sin el cambio y pasa con él; incluye los casos que siguen sin valer (pie de una página anterior, línea de la última página fuera de sus líneas finales, número parecido, última página sin OCR); 134 pruebas. No se probó con el bloque real.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-16: el pie «Página n de m» de la última página vale como línea final
 - Agente: Claude Code (Opus 5.5), tarea de Emi en Claude Duet «Averiguar por qué falló el lector del DOF por API»
 - Hecho que lo motiva: la corrida 49949317184 (16/12/2026, entrega 2026-12-17) quedó en `PARCIAL` por un solo bloque de 50: el listado de peritos del PJF 2027, páginas 68 a 89. Es una tabla que la extracción deja por columnas, de modo que el pie «Página 89 de 193» queda a media página y el texto termina en la columna de circuitos. El lector dio el pie como última línea y `coincide_final` lo rechazó.
 - Cambio: `coincide_final` acepta el pie «Página n de m» cuando n es la última página del bloque y el pie está en el texto de esa página. Sigue rechazando el pie de otra página y uno que no esté en la última.
 - Verificación: prueba nueva en `tests/test_lector_api.py` que falla sin el cambio y pasa con él; 130 pruebas. Con los datos reales de la entrega 2026-12-17 (sha256 coincide), la nota de ese bloque se revalida sin llamar a la API y la entrega queda íntegra, 50 de 50 bloques.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
+### Lector por API — 2026-12-15: un bloque que sale vacío en llamada directa se lee en mitades
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); reparación hecha por un subagente Fable y revisada por la guardia.
+- Hecho que lo motiva: en la entrega 2026-12-15 el mismo bloque (24 páginas, 5 publicaciones) salió con publicaciones por lote y vacío en las cinco llamadas directas de tres corridas (unos 60 tokens de salida, `SIN_PUBLICACIONES`). El arreglo del mismo día impide que esa lectura vacía borre una buena, pero en disco ya quedó la nota vacía: la siguiente corrida lo tendría como único pendiente (sin lote), lo pediría igual por llamada directa y volvería a salir vacío.
+- Cambio: en llamada directa con el modelo lector, una respuesta `SIN_PUBLICACIONES` ya no repite la misma petición: el bloque se parte en dos mitades con la misma maquinaria de las respuestas cortadas (`DIVIDIDO`, hasta tres divisiones) y cada mitad se lee aparte. Si hay una lectura previa con más publicaciones se conserva como antes; un bloque que ya no se puede partir se repite una vez y queda con problema.
+- Verificación: cuatro pruebas nuevas en `tests/test_lector_api.py` (tres fallan sin el cambio), incluida la reanudación desde una nota vacía en disco con un solo pendiente; 133 pruebas.
 - Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-15: una relectura peor ya no borra una lectura buena
 - Agente: Claude Code (Opus 5.5), tarea de Emi en Claude Duet «Averiguar por qué falló el lector del DOF por API»

@@ -197,6 +197,86 @@ def test_ultima_pagina_en_blanco_vale_su_marcador():
     assert not la.coincide_final("<<<PÁGINA 42>>>", con_texto)             # la última página sí tiene texto
 
 
+def test_ultima_linea_de_la_capa_de_texto_vale_si_la_ultima_pagina_trae_ocr():
+    # Última página con capa de texto y, después, su OCR (que reordena y llena más de ocho líneas):
+    # el lector copia la última línea de la capa de texto, justo antes del marcador de OCR.
+    def marca(n):
+        return f"[OCR de la página {n}; texto reconocido de imagen, puede traer errores]"
+
+    # Líneas bien distintas entre sí, para que ninguna pase por «casi igual» a otra.
+    palabras = ["alfa", "barco", "cedro", "dalia", "espiga", "farol", "granito", "hiedra", "jazmín", "kiosco",
+                "laurel", "mármol", "nogal", "olivo", "piedra", "quetzal", "roble", "sauce", "trigo", "uva"]
+
+    def renglon(n, k, tipo):
+        base = n * 7 + k * 3 + (5 if tipo == "ocr" else 0)
+        return " ".join(palabras[(base + d * (k + n)) % len(palabras)] for d in range(6)) + f" {tipo} {n}-{k}"
+
+    def capa(n):
+        return "\n".join([f"Encabezado ficticio número {n} de prueba"] + [renglon(n, k, "capa") for k in range(1, 11)]
+                         + [f"Página {n} de 9"])
+
+    def ocr(n):
+        return "\n".join(renglon(n, k, "ocr") for k in range(1, 11))
+
+    paginas = [f"{capa(n)}\n{marca(n)}\n{ocr(n)}" for n in (1, 2, 3)]
+    texto = la._bloque("anexo_x", 1, paginas)["texto"]
+    assert "Página 3 de 9" not in la.lineas_finales(texto)                  # las ocho últimas caen dentro del OCR
+    assert la.coincide_final("Página 3 de 9", texto)                        # el pie impreso de la última página
+    assert la.coincide_final(renglon(3, 10, "capa"), texto)                 # otra de sus líneas finales
+    assert la.coincide_final(renglon(3, 10, "ocr"), texto)                  # la última del OCR, como hoy
+    assert not la.coincide_final("Página 2 de 9", texto)                    # el pie de una página anterior
+    assert not la.coincide_final(renglon(2, 10, "capa"), texto)             # ni otra línea de una página anterior
+    assert not la.coincide_final("Página 3 de 90", texto)                   # una línea corta debe ser idéntica
+    assert not la.coincide_final("Página 3 de", texto)
+    assert not la.coincide_final("Encabezado ficticio número 3 de prueba", texto)   # de la última página, pero no de su final
+    assert not la.coincide_final(renglon(3, 1, "capa"), texto)
+    assert not la.coincide_final(renglon(3, 1, "ocr"), texto)               # ni una del OCR fuera de las ocho últimas
+    assert not la.coincide_final("", texto)
+    # El marcador de OCR de una página anterior no cuenta como el de la última.
+    cierre = "\n".join(f"{palabras[k]} {palabras[k + 9]} cierre sin imagen {k}" for k in range(1, 10))
+    solo_antes = la._bloque("anexo_x", 1, paginas[:2] + [capa(3) + "\n" + cierre])["texto"]
+    assert not la.coincide_final(renglon(3, 10, "capa"), solo_antes)       # sin OCR en la última, su capa no cuenta aparte
+    assert la.coincide_final("Página 3 de 9", solo_antes)                   # pero su pie sí vale, por la regla del pie (16/12)
+    assert not la.coincide_final("Página 2 de 9", solo_antes)
+    assert la.coincide_final(cierre.splitlines()[-1], solo_antes)
+    # Sin OCR en la última página, nada cambia: solo valen las ocho últimas líneas del bloque.
+    sin_ocr = la._bloque("anexo_x", 1, [capa(1), capa(2), capa(3)])["texto"]
+    assert la.coincide_final("Página 3 de 9", sin_ocr)
+    assert not la.coincide_final("Página 2 de 9", sin_ocr)
+    assert not la.coincide_final("Encabezado ficticio número 3 de prueba", sin_ocr)
+    assert not la.coincide_final(renglon(3, 1, "capa"), sin_ocr)
+
+
+def test_casi_igual_exige_los_mismos_numeros():
+    # Un pie largo («Página 12 de 190») se parece mucho al de la página siguiente: casi igual no basta
+    # si los números difieren, porque aceptaría a un lector que se detuvo una página antes.
+    def marca(n):
+        return f"[OCR de la página {n}; texto reconocido de imagen, puede traer errores]"
+
+    palabras = ["alfa", "barco", "cedro", "dalia", "espiga", "farol", "granito", "hiedra", "jazmín", "kiosco"]
+
+    def cuerpo(n, tipo):
+        return "\n".join(f"{palabras[(n + k) % 10]} {palabras[(n * 3 + k * 7) % 10]} {palabras[k % 10]} {tipo}"
+                         for k in range(1, 11))
+
+    def capa(n):
+        return f"{cuerpo(n, 'capa')}\nPágina {n} de 190"
+
+    con_ocr = la._bloque("anexo_x", 11, [f"{capa(n)}\n{marca(n)}\n{cuerpo(n, 'imagen')}" for n in (11, 12, 13)])["texto"]
+    assert la.coincide_final("Página 13 de 190", con_ocr)                  # el pie de la última página
+    assert not la.coincide_final("Página 12 de 190", con_ocr)              # el de la penúltima, aunque la última traiga OCR
+    assert not la.coincide_final("Página 13 de 193", con_ocr)
+    sin_ocr = la._bloque("anexo_x", 11, [capa(n) for n in (11, 12, 13)])["texto"]
+    assert la.coincide_final("Página 13 de 190", sin_ocr)                  # la última línea real del bloque
+    assert not la.coincide_final("Página 12 de 190", sin_ocr)              # el pie de la penúltima, sin OCR
+    assert not la.coincide_final("Página 2 de 9", "<<<PÁGINA 2>>>\nTexto.\nPágina 2 de 9\n<<<PÁGINA 3>>>\n"
+                                 + "\n".join(f"{palabras[k]} relleno" for k in range(9)) + "\nPágina 3 de 9")
+    # El OCR corregido al copiar sigue valiendo cuando los números son los mismos.
+    final = "<<<PÁGINA 17>>>\nARTÍCULO 9. Texto final del lineamiento de prueba.\nLic. Nombre Ficticio Maza\n17\n"
+    assert la.coincide_final("ARTICULO 9. Texto final del lineamiento de prueba", final)
+    assert not la.coincide_final("ARTICULO 8. Texto final del lineamiento de prueba", final)
+
+
 def test_un_bloque_con_error_no_tumba_la_corrida(tmp_path, monkeypatch):
     dest = montar(tmp_path)
     bueno = lector_bueno()
@@ -711,6 +791,77 @@ def test_relectura_peor_no_borra_la_lectura_anterior(tmp_path, monkeypatch):
     nota = json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())
     assert est["estado"] == "PARCIAL" and len(nota["publicaciones"]) == 2   # se conservan las dos publicaciones
     assert est["titulos_del_indice_sin_nota"] == 0
+
+
+def lector_vacio_en(rotulo, vistos):
+    """Lector que da la última línea correcta y ninguna publicación para el bloque `rotulo`; lo demás lo lee bien."""
+    bueno = lector_bueno()
+
+    def f(modelo, sistema, usuario, esquema, max_tokens):
+        obj, uso = bueno(modelo, sistema, usuario, esquema, max_tokens)
+        if esquema is not None:
+            vistos.append(usuario.split("Páginas ", 1)[1].split(" de ", 1)[0])
+            if rotulo is None or f"Páginas {rotulo} de" in usuario:
+                obj["publicaciones"] = []
+        return obj, uso
+    return f
+
+
+def test_lectura_directa_sin_publicaciones_parte_el_bloque(tmp_path, monkeypatch):
+    dest = montar(tmp_path)
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en("1 a 7", vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert vistos == ["1 a 7", "1 a 3", "4 a 7"]  # la misma petición no se repite: se lee en mitades
+    assert est["estado"] == "INTEGRO" and est["bloques_con_problema"] == [] and est["bloques_divididos"] == 1
+    assert est["bloques_leidos"] == 2 and est["costo_lectura_usd"] == 0.012  # la respuesta vacía también se cobró
+    nota = json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())
+    assert nota["estado"] == "DIVIDIDO" and nota["partes"] == [[1, 3], [4, 7]] and "sin publicaciones" in nota["avisos"][0]
+    for mitad in ("p0001-0003", "p0004-0007"):
+        hoja = json.loads((dest / "notas" / f"05012026-MAT_{mitad}.json").read_text())
+        assert hoja["estado"] == "INTEGRO" and len(hoja["publicaciones"]) == 2
+    # Al reanudar no se vuelve a pagar ni el bloque vacío ni sus mitades.
+    vistos.clear()
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert vistos == [] and est["bloques_reutilizados"] == 2 and est["estado"] == "INTEGRO"
+
+
+def test_nota_sin_publicaciones_en_disco_se_recupera_en_mitades(tmp_path, monkeypatch):
+    dest = montar(tmp_path)
+    docs, _ = la.universo(dest)
+    blq = la.bloques_de(docs[0], 10)[0][0]
+    mala = la.comprobar(docs[0], blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]), "publicaciones": []})
+    assert mala["estado"] == "SIN_PUBLICACIONES" and mala["publicaciones"] == []  # como quedó el 15/12/2026
+    (dest / "notas").mkdir()
+    (dest / "notas" / "05012026-MAT_p0001-0007.json").write_text(json.dumps(mala))
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en("1 a 7", vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5", lote=True)  # un solo pendiente: no hay lote
+    assert vistos == ["1 a 7", "1 a 3", "4 a 7"] and est["lote"]["estado"] == "no usado"
+    assert est["estado"] == "INTEGRO" and est["bloques_con_problema"] == []
+    assert json.loads((dest / "notas" / "05012026-MAT_p0001-0007.json").read_text())["estado"] == "DIVIDIDO"
+
+
+def test_bloque_de_una_pagina_sin_publicaciones_queda_con_problema_sin_bucle(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=["Texto largo de prueba con un acuerdo. " * 20 + "\nÚltima línea real del bloque."])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en(None, vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert vistos == ["1 a 1", "1 a 1"]  # como antes: una repetición y nada más
+    assert est["estado"] == "PARCIAL" and "SIN_PUBLICACIONES" in est["bloques_con_problema"][0]
+    assert json.loads((dest / "notas" / "05012026-MAT_p0001-0001.json").read_text())["estado"] == "SIN_PUBLICACIONES"
+
+
+def test_mitades_que_siguen_sin_publicaciones_terminan_y_quedan_con_problema(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=["Texto largo de prueba con un acuerdo. " * 20 + f"\nÚltima línea real de la página {n}."
+                                     for n in range(1, 5)])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_vacio_en(None, vistos))
+    est = la.correr(dest, False, 8, 10, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    # 1-4 → 1-2 y 3-4 → páginas sueltas, cada una con su repetición; no hay más que partir.
+    assert vistos == ["1 a 4", "1 a 2", "1 a 1", "1 a 1", "2 a 2", "2 a 2", "3 a 4", "3 a 3", "3 a 3", "4 a 4", "4 a 4"]
+    assert est["estado"] == "PARCIAL" and len(est["bloques_con_problema"]) == 4
+    assert all("SIN_PUBLICACIONES" in p for p in est["bloques_con_problema"])
 
 
 def test_pie_de_la_ultima_pagina_vale_aunque_no_quede_al_final():
