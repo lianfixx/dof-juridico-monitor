@@ -722,3 +722,171 @@ def test_pie_de_la_ultima_pagina_vale_aunque_no_quede_al_final():
     assert la.coincide_final("página 89 de 193", texto)
     assert not la.coincide_final("Página 88 de 193", texto)          # pie de una página anterior
     assert not la.coincide_final("Página 89 de 193", texto.replace("Página 89 de 193", ""))  # pie que no está
+
+
+# --- Bloque de tabla numérica que el lector no anota (caso del 21/12/2026) ---
+
+def bloque_de_tabla(tmp_path, paginas=None, por_bloque=5):
+    dest = montar(tmp_path, paginas=paginas or [CIFRAS] * 5)
+    doc = la.universo(dest)[0][0]
+    return dest, doc, la.bloques_de(doc, por_bloque)[0][0]
+
+
+def test_tabla_numerica_que_el_lector_no_anota_la_anota_el_control(tmp_path):
+    # Continuación sin título de una tabla de cifras: el lector leyó hasta el final y no anotó nada.
+    _, doc, blq = bloque_de_tabla(tmp_path)
+    assert (blq["ini"], blq["fin"]) == (1, 5) and la.es_tabla_numerica(doc, blq)
+    nota = la.comprobar(doc, blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]), "publicaciones": []})
+    assert nota["estado"] == "INTEGRO" and nota["ultima_linea_ok"] and nota["paginas_sin_nota"] == []
+    assert len(nota["publicaciones"]) == 1
+    p = nota["publicaciones"][0]
+    assert p["titulo"].startswith("Continuación") and p["codigo"] == "" and p["completa_en_bloque"] is False
+    assert (p["pagina_inicio"], p["pagina_fin"]) == (1, 5) and p["relevancia"] == "ninguna" and p["tipo"] == "otro"
+    assert p["citas"] == [] and p["citas_no_localizadas"] == 0 and p["vigencia"] == "no consta"
+    assert set(la.E_LECTOR["properties"]["publicaciones"]["items"]["required"]) <= set(p)
+    assert any("control" in a and "tabla numérica" in a for a in nota["avisos"])
+    assert la.tabla_confirmada(nota)
+    assert "Avisos del control" in la.nota_md(doc, nota)
+
+
+def test_sin_publicaciones_sigue_valiendo_para_lo_que_no_es_tabla_pura(tmp_path):
+    # Basta una página de texto, una palabra normativa o un título del índice para que no se anote sola.
+    for k, paginas in enumerate(([CIFRAS] * 4 + [PAGS[0] * 5], [CIFRAS] * 4 + [CIFRAS + "TRANSITORIOS"],
+                                 [CIFRAS] * 4 + [CIFRAS[:1500]])):
+        _, doc, blq = bloque_de_tabla(tmp_path / str(k), paginas)
+        assert not la.es_tabla_numerica(doc, blq)
+        nota = la.comprobar(doc, blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]), "publicaciones": []})
+        assert nota["estado"] == "SIN_PUBLICACIONES" and nota["publicaciones"] == [] and nota["paginas_sin_nota"] == [1, 2, 3, 4, 5]
+    _, doc, blq = bloque_de_tabla(tmp_path / "indice")
+    titulo = "TIPO de cambio para solventar obligaciones denominadas en moneda extranjera"
+    con_indice = dict(doc, indice=[{"codigo": "5700009", "organismo": "BANCO DE PRUEBA", "titulo": titulo, "url": ""}])
+    blq = la._bloque(doc["id"], 1, [CIFRAS * 40 + titulo])
+    nota = la.comprobar(con_indice, blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]), "publicaciones": []})
+    assert nota["estado"] == "SIN_PUBLICACIONES" and nota["publicaciones"] == []
+
+
+def test_tabla_numerica_sin_notas_y_con_ultima_linea_falsa_no_se_anota(tmp_path):
+    _, doc, blq = bloque_de_tabla(tmp_path)
+    for dicha in ("999 998 997 1.00 2.00 3.00 4.00 5.00 6.00", ""):
+        nota = la.comprobar(doc, blq, {"ultima_linea": dicha, "publicaciones": []})
+        assert nota["estado"] == "ULTIMA_LINEA_NO_COINCIDE" and nota["publicaciones"] == []
+        assert nota["paginas_sin_nota"] == [1, 2, 3, 4, 5]
+
+
+def lector_que_no_anota_tablas(vistos, trozos_barato=0):
+    """El lector anota la página de texto (publicación que queda abierta) y nada en las tablas."""
+    def f(modelo, sistema, usuario, esquema, max_tokens):
+        if esquema is None:
+            return "## Candidatas a la tabla del reporte\n\n### 5700001 · ACUERDO de prueba.", USO
+        cuerpo = usuario.split("Bloque:\n", 1)[1]
+        nums = [int(x) for x in __import__("re").findall(r"<<<PÁGINA (\d+)>>>", cuerpo)]
+        vistos.append((modelo, nums[0], nums[-1]))
+        pubs = []
+        if "ACUERDO" in cuerpo:
+            pubs = [dict(pub("5700001", nums[0], nums[-1], []), completa_en_bloque=False)]
+        elif modelo == "claude-haiku-5-5":
+            pubs = [dict(pub("", nums[0], nums[-1], []), completa_en_bloque=False, relevancia="ninguna", titulo=f"Tabla {k}")
+                    for k in range(trozos_barato)]
+        return {"ultima_linea": la.ultima_linea_real(cuerpo), "publicaciones": pubs}, USO
+    return f
+
+
+def test_tabla_que_nadie_anota_no_deja_parcial_ni_se_relee_y_hereda_el_codigo(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=[PAGS[0], CIFRAS, CIFRAS])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_que_no_anota_tablas(vistos))
+    est = la.correr(dest, False, 8, 1, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+    # El modelo barato devolvió vacío: no hay relectura con el lector ni repetición.
+    assert vistos == [("claude-sonnet-5-5", 1, 1), ("claude-haiku-5-5", 2, 2), ("claude-haiku-5-5", 3, 3)]
+    assert est["estado"] == "INTEGRO" and est["bloques_con_problema"] == [] and est["tablas_releidas_con_el_lector"] == 0
+    assert est["codigos_heredados"] == 2          # las dos continuaciones toman el código de la publicación abierta
+    nota = json.loads((dest / "notas" / "05012026-MAT_p0003-0003.json").read_text())
+    assert nota["estado"] == "INTEGRO" and nota["publicaciones"][0]["codigo"] == ""   # el archivo no lleva el código heredado
+    assert nota["publicaciones"][0]["titulo"].startswith("Continuación")
+    pre = (dest / "notas" / "PRELIMINAR_API.md").read_text()
+    assert "Estado: INTEGRO" in pre and "Continuación de tabla" not in pre   # el trozo se une a su publicación
+    # Sin modelo de tablas, el lector tampoco deja el bloque en SIN_PUBLICACIONES.
+    vistos.clear()
+    dest2 = montar(tmp_path / "otra", paginas=[PAGS[0], CIFRAS])
+    est2 = la.correr(dest2, False, 8, 1, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert est2["estado"] == "INTEGRO" and len(vistos) == 2
+
+
+def test_tabla_con_mas_de_dos_trozos_se_sigue_releyendo_con_el_lector(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=[CIFRAS])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_que_no_anota_tablas(vistos, trozos_barato=3))
+    est = la.correr(dest, False, 8, 1, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+    assert vistos == [("claude-haiku-5-5", 1, 1), ("claude-sonnet-5-5", 1, 1)] and est["tablas_releidas_con_el_lector"] == 1
+    assert est["estado"] == "INTEGRO"   # el lector tampoco anotó nada y el control puso la continuación
+
+
+def nota_vieja_sin_publicaciones(doc, blq, ultima):
+    """Como la dejaba el lector antes del 22/12/2026: sin publicaciones y en SIN_PUBLICACIONES."""
+    return {"doc": blq["doc"], "ini": blq["ini"], "fin": blq["fin"], "sha256_texto": blq["sha256"],
+            "ultima_linea_real": la.ultima_linea_real(blq["texto"]), "ultima_linea_leida": ultima, "avisos": [],
+            "publicaciones": [], "ultima_linea_ok": la.coincide_final(ultima, blq["texto"]),
+            "paginas_sin_nota": list(range(blq["ini"], blq["fin"] + 1)), "estado": "SIN_PUBLICACIONES",
+            "uso": {"entrada": 3000, "salida": 90, "costo_usd": 0.01, "intentos": 3, "via": "lote y directo"}}
+
+
+def solo_sintesis(llamadas):
+    def f(modelo, sistema, usuario, esquema, max_tokens):
+        llamadas.append((modelo, esquema is None))
+        if esquema is None:
+            return "## Candidatas a la tabla del reporte", USO
+        cuerpo = usuario.split("Bloque:\n", 1)[1]
+        return {"ultima_linea": la.ultima_linea_real(cuerpo), "publicaciones": []}, USO
+    return f
+
+
+def test_nota_en_disco_de_tabla_sin_publicaciones_se_revalida_sin_llamar(tmp_path, monkeypatch):
+    dest, doc, blq = bloque_de_tabla(tmp_path)
+    (dest / "notas").mkdir()
+    ruta = dest / "notas" / "05012026-MAT_p0001-0005.json"
+    ruta.write_text(json.dumps(nota_vieja_sin_publicaciones(doc, blq, la.ultima_linea_real(blq["texto"]))))
+    llamadas = []
+    monkeypatch.setattr(la, "llamar", solo_sintesis(llamadas))
+    est = la.correr(dest, False, 8, 5, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+    assert est["estado"] == "INTEGRO" and est["bloques_reutilizados"] == 1 and est["costo_lectura_usd"] == 0
+    assert [sin_esquema for _, sin_esquema in llamadas] in ([], [True])   # ninguna lectura; a lo más, la síntesis
+    nota = json.loads(ruta.read_text())
+    assert nota["estado"] == "INTEGRO" and nota["paginas_sin_nota"] == [] and nota["uso"]["intentos"] == 3
+    assert nota["publicaciones"][0]["titulo"].startswith("Continuación")
+    assert any("sin nueva llamada" in a for a in nota["avisos"])
+
+
+def test_nota_en_disco_sin_publicaciones_que_no_cumple_se_vuelve_a_leer(tmp_path, monkeypatch):
+    # a) tabla pura cuya última línea guardada no coincide; b) bloque que no es tabla pura.
+    for k, (paginas, ultima) in enumerate((([CIFRAS] * 5, "999 998 997 1.00 2.00 3.00 4.00 5.00 6.00"),
+                                           ([CIFRAS] * 4 + [PAGS[0] * 5], None))):
+        dest, doc, blq = bloque_de_tabla(tmp_path / str(k), paginas)
+        (dest / "notas").mkdir()
+        ruta = dest / "notas" / "05012026-MAT_p0001-0005.json"
+        ruta.write_text(json.dumps(nota_vieja_sin_publicaciones(doc, blq, ultima or la.ultima_linea_real(blq["texto"]))))
+        llamadas = []
+        monkeypatch.setattr(la, "llamar", solo_sintesis(llamadas))
+        est = la.correr(dest, False, 8, 5, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+        assert est["bloques_reutilizados"] == 0 and any(not sin_esquema for _, sin_esquema in llamadas)
+        # La tabla releída sale íntegra (ahora sí con su última línea); lo que no es tabla sigue sin publicaciones.
+        assert est["estado"] == ("INTEGRO" if k == 0 else "PARCIAL")
+        if k == 1:
+            assert "SIN_PUBLICACIONES" in est["bloques_con_problema"][0]
+
+
+def test_la_continuacion_del_control_hereda_el_codigo_de_la_publicacion_abierta(tmp_path):
+    _, doc, blq = bloque_de_tabla(tmp_path, [CIFRAS] * 10)
+    b1, b2 = la.bloques_de(doc, 5)[0]
+    abierta = dict(pub("5700002", 1, 5, []), completa_en_bloque=False, relevancia="baja")
+    n1 = la.comprobar(doc, b1, {"ultima_linea": la.ultima_linea_real(b1["texto"]), "publicaciones": [abierta]})
+    n2 = la.comprobar(doc, b2, {"ultima_linea": la.ultima_linea_real(b2["texto"]), "publicaciones": []})
+    notas, heredados = la.heredar_codigos([n1, n2])
+    assert heredados == 1 and notas[1]["publicaciones"][0]["codigo"] == "5700002" and notas[1]["publicaciones"][0]["codigo_heredado"]
+    assert n2["publicaciones"][0]["codigo"] == ""          # la nota original no cambia
+    grupos = la.agrupar(notas)
+    assert len(grupos) == 1 and (grupos[0]["ini"], grupos[0]["fin"], grupos[0]["trozos"]) == (1, 10, 2)
+    assert grupos[0]["titulo"] == "ACUERDO de prueba" and grupos[0]["relevancia"] == "baja"
+    # Si la publicación anterior cerró en su bloque, no hay código que heredar.
+    n1c = la.comprobar(doc, b1, {"ultima_linea": la.ultima_linea_real(b1["texto"]), "publicaciones": [pub("5700002", 1, 5, [])]})
+    notas, heredados = la.heredar_codigos([n1c, n2])
+    assert heredados == 0 and notas[1]["publicaciones"][0]["codigo"] == ""

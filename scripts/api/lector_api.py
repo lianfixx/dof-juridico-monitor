@@ -562,6 +562,29 @@ def tabla_confirmada(nota: dict) -> bool:
     return nota.get("estado") == "INTEGRO" and len(pubs) <= 2 and all(p.get("relevancia") in ("baja", "ninguna") for p in pubs)
 
 
+AVISO_TABLA_SIN_NOTAS = ("tabla numérica que el lector leyó hasta el final sin anotar nada: "
+                         "el control registró la continuación, no el lector")
+
+
+def anotar_tabla_sin_notas(doc: dict, blq: dict, nota: dict) -> bool:
+    """Un bloque de pura tabla de cifras, leído hasta el final y sin ninguna publicación anotada, es la continuación
+    sin título de una publicación que empezó antes: el control registra ese trozo (sin código, para que herede el de
+    la publicación abierta) en vez de dejar el bloque sin nota. Exige las tres cosas; si falta una, no toca la nota."""
+    if nota.get("publicaciones") or not coincide_final(str(nota.get("ultima_linea_leida", "")), blq["texto"]) \
+            or not es_tabla_numerica(doc, blq):
+        return False
+    nota["publicaciones"] = [{
+        "codigo": "", "titulo": "Continuación de tabla numérica (sin título en el bloque)", "organismo": "no consta",
+        "pagina_inicio": blq["ini"], "pagina_fin": blq["fin"], "completa_en_bloque": False, "tipo": "otro",
+        "resumen": "Páginas de pura tabla de cifras, sin título ni texto normativo: continuación de una publicación "
+                   "que empezó antes. El lector no anotó nada en el bloque; este trozo lo registró el control.",
+        "sujetos_obligados": "no consta", "plazos": "no consta", "vigencia": "no consta", "transitorios": "no consta",
+        "efectos": "no consta", "materias": [], "relevancia": "ninguna", "citas": [], "citas_no_localizadas": 0}]
+    nota["paginas_sin_nota"] = []
+    nota.setdefault("avisos", []).append(AVISO_TABLA_SIN_NOTAS)
+    return True
+
+
 def mensaje_bloque(doc: dict, blq: dict) -> str:
     indice = "\n".join(f"{n['codigo']} | {n['organismo']} | {n['titulo']}" for n in doc["indice"]) or "(sin índice)"
     que = f"Anexo publicado aparte de la edición {doc.get('de', '')}" if doc["tipo"] == "anexo" else "Edición"
@@ -610,7 +633,7 @@ def comprobar(doc: dict, blq: dict, resp: dict) -> dict:
     nota["paginas_sin_nota"] = [n for n in range(blq["ini"], blq["fin"] + 1) if n not in cubiertas]
     if not nota["ultima_linea_ok"]:
         nota["estado"] = "ULTIMA_LINEA_NO_COINCIDE"
-    elif not nota["publicaciones"] and len(texto_n) > 400:
+    elif not nota["publicaciones"] and len(texto_n) > 400 and not anotar_tabla_sin_notas(doc, blq, nota):
         nota["estado"] = "SIN_PUBLICACIONES"
     else:
         nota["estado"] = "INTEGRO"
@@ -976,6 +999,12 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
         if est == "ULTIMA_LINEA_NO_COINCIDE" and previa.get("publicaciones") and coincide_final(str(previa.get("ultima_linea_leida", "")), b["texto"]):
             previa["estado"], previa["ultima_linea_ok"] = "INTEGRO", True
             previa.setdefault("avisos", []).append("revalidada con la comprobación de líneas finales, sin nueva llamada")
+            guardar(previa)
+            est = "INTEGRO"
+        # Tabla numérica que una corrida pasada dejó sin publicaciones: la misma regla de `comprobar`, sin nueva llamada.
+        if est == "SIN_PUBLICACIONES" and anotar_tabla_sin_notas(por_id[b["doc"]], b, previa):
+            previa["estado"], previa["ultima_linea_ok"] = "INTEGRO", True
+            previa["avisos"].append("revalidada sin nueva llamada")
             guardar(previa)
             est = "INTEGRO"
         if est == "INTEGRO":
