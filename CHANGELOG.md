@@ -3,6 +3,20 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Lector por API — 2026-12-22: unión con la regla de tablas numéricas sin notas (pull request 43)
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); conflicto de este pull request con `main` después de la fusión del 43.
+- Hecho que lo motiva: el 43 cambió el punto 4 de «Cómo garantiza la lectura» (bloque sin publicaciones) y este pull request, con el 40 dentro, también.
+- Cambio: solo documentación y registro. Las dos reglas conviven sin choque: la del 43 actúa en `comprobar`, así que una tabla numérica pura con su última línea comprobada nunca llega a `SIN_PUBLICACIONES`; la del 40 (partir en mitades en llamada directa) solo actúa sobre lo que sí queda `SIN_PUBLICACIONES`. El punto 4 de `references/api.md` describe las dos.
+- Verificación: `python3 -m pytest -q` completo en verde (144).
+- Archivos: `references/api.md`, este registro.
+### Lector por API — 2026-12-22: un bloque de tabla numérica que el lector no anota ya no deja la entrega en PARCIAL
+- Agente: Claude Code (ejecución programada)
+- Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026)
+- Hecho que lo motiva: las corridas 50943652328, 50946852112 y 50952965955 (21/12/2026, entrega 2026-12-22) quedaron en `PARCIAL` por un solo bloque de 100: 21122026-MAT, páginas 295 a 299, uno de los 24 bloques de precios promedio del INPC (tabla de claves y cifras, continuación sin título de una publicación que empezó antes). Haiku no devolvió publicaciones, la relectura con Sonnet tampoco (tres intentos en total) y, aunque la última línea sí coincidió, `comprobar` lo dejó en `SIN_PUBLICACIONES`. Los bloques vecinos de la misma tabla salieron íntegros con un trozo de continuación sin código.
+- Cambio: función nueva `anotar_tabla_sin_notas`. Cuando un bloque no trae publicaciones, su última línea se comprobó y `es_tabla_numerica` lo confirma (todas las páginas con 90 % de dígitos o más, sin palabras normativas ni títulos del índice), el control registra el trozo de continuación (sin código, `completa_en_bloque` falso, tipo «otro», relevancia «ninguna», campos «no consta», sin citas, todas las páginas del bloque) con un aviso en la nota, y el bloque queda `INTEGRO`. `comprobar` la usa antes de poner `SIN_PUBLICACIONES`; `resolver` la usa para revalidar sin nueva llamada una nota en disco en `SIN_PUBLICACIONES` con el mismo sha256. `tabla_confirmada` no cambió: esa nota la cumple (un trozo, relevancia «ninguna»), así que una tabla que Haiku deja vacía ya no se relee con Sonnet; con más de dos trozos o relevancia alta o media se sigue releyendo. Un bloque que no es tabla pura sigue en `SIN_PUBLICACIONES` y una tabla con última línea que no coincide, en `ULTIMA_LINEA_NO_COINCIDE`. En el preliminar el trozo hereda el código de la publicación abierta del bloque anterior (`heredar_codigos`, sin cambios).
+- Verificación: ocho pruebas nuevas en `tests/test_lector_api.py`, con datos sintéticos (seis fallan sin el cambio; las otras dos fijan lo que no debe relajarse); 138 pruebas. Con una copia de los datos reales de la entrega 2026-12-22 y sin llamar a la API: el bloque está en el plan, su sha256 coincide con el de la nota, `es_tabla_numerica` da verdadero, la nota se revalida sin lectura nueva (100 de 100 bloques reutilizados, costo de lectura 0) y la entrega queda `INTEGRO`, sin bloques con problema.
+- Archivos: `scripts/api/lector_api.py`, `tests/test_lector_api.py`, `references/api.md`, este registro.
 ### Lector por API — 2026-12-17: unión con la regla del pie (pull request 42)
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); conflicto de este pull request con `main` después de la fusión del 42.
