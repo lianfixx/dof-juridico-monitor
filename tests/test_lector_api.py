@@ -892,6 +892,116 @@ def test_la_continuacion_del_control_hereda_el_codigo_de_la_publicacion_abierta(
     assert heredados == 0 and notas[1]["publicaciones"][0]["codigo"] == ""
 
 
+# --- Bloque de lista de claves que el lector no anota (caso del 28/12/2026) ---
+
+def pagina_de_claves(n, cuantas=51, clave="9XXPR0BA{n:02d}TX{k:05d}"):
+    """Una página como las del DOF: su encabezado y una clave inventada con forma de NIV (17 caracteres) por línea."""
+    cabeza = (f"{n}    DIARIO OFICIAL     Lunes 5 de enero de 2026" if n % 2 == 0
+              else f"Lunes 5 de enero de 2026    DIARIO OFICIAL     {n}")
+    return cabeza + "\n\n" + "\n".join(" " * 32 + clave.format(n=n, k=k) for k in range(cuantas))
+
+
+LISTA = [pagina_de_claves(n) for n in range(1, 6)]
+
+
+def sin_notas(doc, blq, ultima=None):
+    return la.comprobar(doc, blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]) if ultima is None else ultima,
+                                   "publicaciones": []})
+
+
+def test_lista_de_claves_que_el_lector_no_anota_la_anota_el_control(tmp_path):
+    # Continuación sin título de una lista de claves alfanuméricas: el lector leyó hasta el final y no anotó nada.
+    _, doc, blq = bloque_de_tabla(tmp_path, LISTA)
+    assert (blq["ini"], blq["fin"]) == (1, 5)
+    assert not la.es_tabla_numerica(doc, blq) and la.es_lista_de_claves(doc, blq)   # no llega al 90 % de dígitos
+    nota = sin_notas(doc, blq)
+    assert nota["estado"] == "INTEGRO" and nota["ultima_linea_ok"] and nota["paginas_sin_nota"] == []
+    assert len(nota["publicaciones"]) == 1
+    p = nota["publicaciones"][0]
+    assert p["titulo"].startswith("Continuación de lista de claves") and p["codigo"] == "" and p["completa_en_bloque"] is False
+    assert (p["pagina_inicio"], p["pagina_fin"]) == (1, 5) and p["relevancia"] == "ninguna" and p["tipo"] == "otro"
+    assert p["citas"] == [] and p["citas_no_localizadas"] == 0 and p["vigencia"] == "no consta" and p["materias"] == []
+    assert set(la.E_LECTOR["properties"]["publicaciones"]["items"]["required"]) <= set(p)
+    assert any("control" in a and "lista de claves" in a for a in nota["avisos"])
+    assert "Avisos del control" in la.nota_md(doc, nota)
+    # Claves de solo dígitos, una por línea, también son lista.
+    _, doc, blq = bloque_de_tabla(tmp_path / "digitos", [pagina_de_claves(n, clave="{n:02d}{k:010d}") for n in range(1, 6)])
+    assert la.es_lista_de_claves(doc, blq) and sin_notas(doc, blq)["estado"] == "INTEGRO"
+
+
+def test_sin_publicaciones_sigue_valiendo_para_lo_que_no_es_lista_pura(tmp_path):
+    palabras = pagina_de_claves(5, clave="PALABRASENLISTADAS")                     # lista de palabras, sin dígitos
+    casos = {"prosa": LISTA[:4] + [PAGS[0] * 5],                                   # una página de prosa normativa
+             "normativa": LISTA[:4] + [LISTA[4] + "\nTRANSITORIOS"],               # una palabra normativa
+             "palabras": LISTA[:4] + [palabras],
+             "todo_palabras": [pagina_de_claves(n, clave="PALABRASENLISTADAS") for n in range(1, 6)],
+             "pocas": LISTA[:4] + [pagina_de_claves(5, cuantas=19)],               # una página casi vacía
+             "varias_por_linea": LISTA[:4] + [pagina_de_claves(5, clave="9XXPR0BA05TX{k:05d} 9XXPR0BA05TY{k:05d}")],
+             "minusculas": LISTA[:4] + [pagina_de_claves(5, clave="clave{k:05d}deprueba")],
+             "cortas": LISTA[:4] + [pagina_de_claves(5, clave="A{k:05d}")],
+             "renglones": LISTA[:4] + [LISTA[4] + "\nSe da a conocer\nla relación\nde unidades"]}   # menos del 95 %
+    for k, paginas in casos.items():
+        _, doc, blq = bloque_de_tabla(tmp_path / k, paginas)
+        assert not la.es_lista_de_claves(doc, blq) and not la.es_tabla_numerica(doc, blq), k
+        nota = sin_notas(doc, blq)
+        assert nota["estado"] == "SIN_PUBLICACIONES" and nota["publicaciones"] == [] and nota["avisos"] == [], k
+        assert nota["paginas_sin_nota"] == [1, 2, 3, 4, 5], k
+    # Un título del índice oficial dentro del bloque (aunque no traiga palabras normativas) también lo descarta.
+    _, doc, _ = bloque_de_tabla(tmp_path / "indice", LISTA)
+    titulo = "TIPO de cambio para solventar obligaciones denominadas en moneda extranjera"
+    con_indice = dict(doc, indice=[{"codigo": "5700009", "organismo": "BANCO DE PRUEBA", "titulo": titulo, "url": ""}])
+    blq = la._bloque(doc["id"], 1, LISTA[:4] + [LISTA[4] + "\n" + titulo])
+    assert la.es_lista_de_claves(doc, blq) and not la.es_lista_de_claves(con_indice, blq)
+    nota = sin_notas(con_indice, blq)
+    assert nota["estado"] == "SIN_PUBLICACIONES" and nota["publicaciones"] == []
+
+
+def test_lista_de_claves_sin_notas_y_con_ultima_linea_falsa_no_se_anota(tmp_path):
+    _, doc, blq = bloque_de_tabla(tmp_path, LISTA)
+    for dicha in ("9XXPR0BA99TX99999", ""):
+        nota = sin_notas(doc, blq, dicha)
+        assert nota["estado"] == "ULTIMA_LINEA_NO_COINCIDE" and nota["publicaciones"] == []
+        assert nota["paginas_sin_nota"] == [1, 2, 3, 4, 5]
+
+
+def test_lista_de_claves_la_lee_el_lector_no_deja_parcial_y_hereda_el_codigo(tmp_path, monkeypatch):
+    dest = montar(tmp_path, paginas=[PAGS[0], LISTA[1], LISTA[2]])
+    vistos = []
+    monkeypatch.setattr(la, "llamar", lector_que_no_anota_tablas(vistos))
+    est = la.correr(dest, False, 8, 1, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+    # La lista no cambia de modelo: no es «tabla numérica» para el plan y la lee el lector, una vez.
+    assert vistos == [("claude-sonnet-5-5", 1, 1), ("claude-sonnet-5-5", 2, 2), ("claude-sonnet-5-5", 3, 3)]
+    assert est["bloques_tabla_numerica"] == 0 and est["tablas_releidas_con_el_lector"] == 0
+    assert est["estado"] == "INTEGRO" and est["bloques_con_problema"] == [] and est["codigos_heredados"] == 2
+    nota = json.loads((dest / "notas" / "05012026-MAT_p0003-0003.json").read_text())
+    assert nota["estado"] == "INTEGRO" and nota["publicaciones"][0]["codigo"] == ""
+    pre = (dest / "notas" / "PRELIMINAR_API.md").read_text()
+    assert "Estado: INTEGRO" in pre and "Continuación de lista" not in pre   # el trozo se une a su publicación
+
+
+def test_nota_en_disco_de_lista_sin_publicaciones_se_revalida_sin_llamar(tmp_path, monkeypatch):
+    dest, doc, blq = bloque_de_tabla(tmp_path, LISTA)
+    (dest / "notas").mkdir()
+    ruta = dest / "notas" / "05012026-MAT_p0001-0005.json"
+    ruta.write_text(json.dumps(nota_vieja_sin_publicaciones(doc, blq, la.ultima_linea_real(blq["texto"]))))
+    llamadas = []
+    monkeypatch.setattr(la, "llamar", solo_sintesis(llamadas))
+    est = la.correr(dest, False, 8, 5, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+    assert est["estado"] == "INTEGRO" and est["bloques_reutilizados"] == 1 and est["costo_lectura_usd"] == 0
+    assert [sin_esquema for _, sin_esquema in llamadas] in ([], [True])   # ninguna lectura; a lo más, la síntesis
+    nota = json.loads(ruta.read_text())
+    assert nota["estado"] == "INTEGRO" and nota["paginas_sin_nota"] == [] and nota["uso"]["intentos"] == 3
+    assert nota["publicaciones"][0]["titulo"].startswith("Continuación de lista de claves")
+    assert any("sin nueva llamada" in a for a in nota["avisos"])
+    # Con la última línea guardada falsa no se revalida: se vuelve a leer.
+    dest, doc, blq = bloque_de_tabla(tmp_path / "falsa", LISTA)
+    (dest / "notas").mkdir()
+    (dest / "notas" / "05012026-MAT_p0001-0005.json").write_text(json.dumps(nota_vieja_sin_publicaciones(doc, blq, "9XXPR0BA99TX99999")))
+    llamadas.clear()
+    est = la.correr(dest, False, 8, 5, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
+    assert est["bloques_reutilizados"] == 0 and any(not sin_esquema for _, sin_esquema in llamadas)
+
+
 def lector_vacio_en(rotulo, vistos):
     """Lector que da la última línea correcta y ninguna publicación para el bloque `rotulo`; lo demás lo lee bien."""
     bueno = lector_bueno()

@@ -1,5 +1,7 @@
 # Redacción del reporte, la guía y el correo
 
+**Desde el 28 de diciembre de 2026 el DOF es solo para Emi** (decisión suya de ese día). Ya no se redacta correo ni comentario para el Lic. Castorena. El reporte y la guía siguen igual y el correo a Emi abre con «Lo principal». Lo que este archivo dice del Licenciado antes de esa fecha es historia de cómo se fijó la forma.
+
 Obligatoria desde la skill 1.4.0 (23 de noviembre de 2026); la forma del reporte y del correo se ajustó en la 1.5.0 (24 de noviembre de 2026) con la versión final que Emi envió ese día. La pidió Emi después de leer cuatro entregas: «debe parecer escrito realmente por mí», «claro, completo y no redundante», «que no dé flojera leerlo», «técnico, argumentado y fundado». Aplica igual a las dos vías: la sesión de la suscripción que redacta el paquete y el lector por API que redacta el preliminar (su instrucción carga el núcleo de este archivo; `tests/test_sincronia.py` lo comprueba).
 
 ## Qué estaba mal (entregas del 10 al 19 de noviembre de 2026)
@@ -12,7 +14,7 @@ Obligatoria desde la skill 1.4.0 (23 de noviembre de 2026); la forma del reporte
 ## Núcleo (vale para todo lo que se escriba)
 
 <!-- nucleo:inicio -->
-1. Escribe como Emi le explicaría el tema al Licenciado de viva voz. Frases completas, con sujeto y verbo, una idea por frase. Ni telegrama ni acta.
+1. Escribe como Emi le explicaría el tema a un colega de viva voz. Frases completas, con sujeto y verbo, una idea por frase. Ni telegrama ni acta.
 2. Primero el cambio y su efecto; después, el fundamento. El fundamento va entre paréntesis (artículo, fracción, transitorio) y no como sujeto de la frase.
 3. Cifras, fechas y plazos exactos, escritos de forma natural (1.38% mensual, 31 de octubre de 2027). Sin comillas angulares alrededor de cifras o frases de la norma. Las comillas se reservan para la expresión cuya redacción exacta sea el punto en discusión, una por apartado como máximo.
 4. Sin dos puntos dentro de una frase, sin cadenas de punto y coma y sin paréntesis encadenados. Si hacen falta, son dos frases.
@@ -25,7 +27,7 @@ Obligatoria desde la skill 1.4.0 (23 de noviembre de 2026); la forma del reporte
 
 La exactitud no cambia: cada dato sigue en `evidencias.json` con su texto literal y `audit.py` al 100 %. La cita literal vive en las evidencias; el reporte la dice con naturalidad.
 
-## El reporte (para el Licenciado)
+## El reporte
 
 **Lo que Emi cambió en su versión final del 24 de noviembre de 2026** (comparación del reporte enviado con el que él mandó al Licenciado; el detalle, con la entrega real, está en el repositorio privado `lianfixx/dof-trabajo`, carpeta `ejemplos/2026-11-24/`):
 
@@ -35,9 +37,9 @@ La exactitud no cambia: cada dato sigue en `evidencias.json` con su texto litera
 - En «Por qué importa» dejó solo para qué sirve («Sirve para…», «Permite…») y borró los consejos («conviene…») y los datos laterales. En dos filas dejó solo la fuente (también decisión de ese reporte: la columna siempre lleva frase).
 - Después pidió juntar las dos tablas en una y un correo más claro y más apegado a las jurisprudencias, con su opinión ya escrita por el cierre.
 
-**«Lo relevante».** Es el título de la única tabla del reporte. No lleva párrafos de resumen: el resumen es el correo al Licenciado.
+**«Lo relevante».** Es el título de la única tabla del reporte. No lleva párrafos de resumen: el resumen va en el correo, en «Lo principal».
 
-**La tabla.** Una sola, con el DOF primero y el Semanario después. Una fila por asunto, no por publicación. Orden por importancia para el despacho (fiscal, prevención de lavado, administrativo, amparo), no por fecha. Lo político, social y de Presidencia que la [escala de relevancia](relevancia.md) califica alto también entra (Emi, 26/11/2026). Lo secundario no entra: va a los avisos de la guía. El número de filas lo marca la semana; no hay tope fijo, pero cada fila tiene que valer la lectura del Licenciado. El preliminar del lector por API propone candidatas con criterio amplio y la selección es del cierre.
+**La tabla.** Una sola, con el DOF primero y el Semanario después. Una fila por asunto, no por publicación. Orden por importancia para la práctica de Emi (fiscal, prevención de lavado, administrativo, amparo), no por fecha. Lo político, social y de Presidencia que la [escala de relevancia](relevancia.md) califica alto también entra (Emi, 26/11/2026). Lo secundario no entra: va a los avisos de la guía. El número de filas lo marca la semana; no hay tope fijo, pero cada fila tiene que valer su lectura. El preliminar del lector por API propone candidatas con criterio amplio y la selección es del cierre.
 
 | Columna | Qué lleva | Medida |
 |---|---|---|
@@ -56,7 +58,31 @@ Si una celda necesita más de tres cifras, la fila se parte en dos o el detalle 
 
 Las pérdidas fiscales, los intereses y los grupos de sociedades, que iban en esa misma celda, son otras filas.
 
-## El correo al Licenciado y el comentario
+## «Lo principal» (el resumen que abre el correo a Emi)
+
+Va en `content.js` como `resumen`, una lista de párrafos. Se lee en un minuto y basta para saber qué cambió.
+
+1. Lo principal, en una frase de hasta 35 palabras.
+2. Un párrafo corto por cada asunto de la tabla, en su orden. Cada jurisprudencia con su clave, su criterio en una frase con las palabras de la tesis y para qué sirve. Lo del DOF puede ir junto en un solo párrafo.
+3. Cierra con una o dos frases sobre qué sirve más de lo reportado y por qué, o dónde hay discusión, apoyadas solo en la tabla. Es una lectura crítica, no un elogio.
+
+De 80 a 200 palabras. Sin saludo, sin despedida y sin firma. Sin dos puntos dentro del texto, sin listas y sin datos que no estén en la tabla. `estilo.js` avisa si falta la clave de una jurisprudencia de la tabla.
+
+**Ejemplo** (ficticio):
+
+> Lo principal son dos jurisprudencias del Pleno de la Corte, obligatorias desde el 1 de marzo.
+>
+> La P./J. 10/2027 resuelve que la notificación por estrados solo procede cuando el domicilio no puede localizarse después de dos visitas. Sirve para impugnar notificaciones hechas sin agotar esas visitas.
+>
+> La P./J. 11/2027 precisa que el plazo para ampliar la demanda de nulidad corre desde que se conoce la resolución complementaria. Permite ampliar en asuntos que el tribunal daba por extemporáneos.
+>
+> En el DOF, el Tribunal Federal de Justicia Administrativa publicó sus días inhábiles de Semana Santa.
+>
+> La de uso más inmediato es la 11/2027, porque el plazo para ampliar se discute en casi todo juicio de nulidad con resolución complementaria.
+
+## Si un trabajo nuevo pide un correo para otra persona (apagado)
+
+Se conserva para no volver a hacerlo. Se enciende solo si Emi lo pide, llenando en `content.js` `destinatario` (cómo se le nombra), `correoLic` y `comentario`; `email.js` y `estilo.js` ya lo soportan. Sin `destinatario`, `estilo.js` marca error si alguien escribe ese correo.
 
 El correo es el resumen del reporte y se escribe como si Emi lo hubiera redactado después de estudiar cada criterio. Va en orden BLUF (lo principal primero):
 
@@ -68,7 +94,7 @@ El correo es el resumen del reporte y se escribe como si Emi lo hubiera redactad
 
 De 120 a 230 palabras. Sin dos puntos dentro del texto, sin listas y sin datos que no estén en la tabla. `estilo.js` avisa si falta la clave de una jurisprudencia de la tabla.
 
-**Ejemplo** (ficticio, con la estructura del correo que Emi aprobó el 24 de noviembre de 2026, opinión incluida; el real está en `ejemplos/2026-11-24/` del repositorio privado):
+**Ejemplo** (ficticio, con la forma que Emi aprobó el 24 de noviembre de 2026 para el Lic. Castorena, opinión incluida; el real está en `ejemplos/2026-11-24/` del repositorio privado):
 
 > Licenciado, buen día. Le comparto la actualización del DOF y del Semanario Judicial de la Federación del 1 al 3 de marzo de 2027.
 >
@@ -109,7 +135,7 @@ Sirve para que Emi entienda cada tema desde cero y pueda explicarlo. El reporte 
 ## Revisión antes de armar
 
 1. `node scripts/paquete/estilo.js <carpeta con content.js y guia.js>` sin errores. Revisa medidas, comillas, dos puntos, punto y coma, muletillas y los apartados de la guía. Sus avisos se leen y se atienden o se justifican en la bitácora.
-2. Leer en voz alta el correo y dos filas. Si suenan a acta, se reescriben.
+2. Leer en voz alta «Lo principal» y dos filas. Si suenan a acta, se reescriben.
 3. Cada fila contesta qué cambió, a quién, desde cuándo y qué hacer.
-4. El correo resume la tabla sin agregar datos. Ninguna fila de la tabla copiada en la guía.
+4. «Lo principal» resume la tabla sin agregar datos. Ninguna fila de la tabla copiada en la guía.
 5. Cada sigla desarrollada la primera vez.
