@@ -10,8 +10,8 @@ module.exports = {
   // `efecto` e `importa` admiten dos párrafos separados por una línea en blanco ("\n\n"). `importa` siempre lleva frase.
   filas: [{ asunto: "", emisor: "Autoridad que publica", efecto: "La regla.\n\nEl dato que la completa.", vigencia: "", importa: "Para qué sirve.", fuente: [["DOF 30/10/2026", N(5802597, "30/10/2026")]] }],
   sjf: [{ asunto: "", emisor: "Pleno de la Suprema Corte · P./J. 216/2026 (12a.)", efecto: "El criterio.\n\nPrecedente y votación.", vigencia: "Jurisprudencia del Pleno, obligatoria desde …", importa: "Para qué sirve.", fuente: [["Registro 2032862", T(2032862)]] }], // jueves: []
-  correoLic: { asunto: "", parrafos: ["Licenciado, buen día. Le comparto la actualización del DOF y del Semanario Judicial de la Federación del …", "Lo principal, en una frase.", "Una frase o dos por cada asunto de la tabla; cada jurisprudencia con su clave, su criterio y para qué sirve.", "La opinión de Emi en una o dos frases («A mi juicio…»), si no va ya dentro de un párrafo anterior.", "Adjunto el reporte. Quedo atento a sus comentarios.", "Emiliano García Milla"] }, // 120–230 palabras
-  comentario: "40–70 palabras.",
+  resumen: ["Lo principal, en una frase.", "Una frase o dos por cada asunto de la tabla; cada jurisprudencia con su clave, su criterio y para qué sirve.", "Una o dos frases sobre qué sirve más o dónde hay discusión."], // «Lo principal», 80–200 palabras, sin saludo ni firma
+  // Apagado desde el 28/12/2026 (el DOF es solo para Emi): `destinatario`, `correoLic: { asunto, parrafos }` y `comentario`. Ver references/redaccion.md.
 };
 // guia.js: { titulo, estado (dos frases), estudiar: [{tema, puntos: [[clave, texto]]}] (1 a 5 temas), cobertura: [[a, b]], avisos: [], pendientes: [] }
 // claves de `puntos`, en este orden: "De qué se trata", "Qué cambió", "Fundamento", "Cómo opera", "Por qué importa", "Dónde está la discusión" (opcional), "Para dominarlo"

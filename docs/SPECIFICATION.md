@@ -31,7 +31,7 @@ La profundidad del análisis puede ser proporcional a relevancia; la lectura par
 
 ## Entregables
 Despacho: reporte ejecutivo + correo BLUF para revisión humana.
-Operador: editable + guía de estudio/control + bitácora + comentario.
+Operador: editable + guía de estudio/control + bitácora.
 
 ## Fuentes
 DOF/SIDOF y fuentes oficiales legislativas/administrativas. Fuentes secundarias solo para orientación, nunca para acreditar vigencia o exhaustividad.
