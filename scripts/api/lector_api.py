@@ -76,6 +76,13 @@ TABLA_MIN_CARACTERES = 2000
 PALABRAS_NORMATIVAS = re.compile(
     r"art[ií]culo|transitori|considerando|acuerd|decret|resoluci[oó]n|resuelve|aviso|edicto|convocatoria|lineamiento|"
     r"regla|norma|ley\b|reglamento|circular|oficio|sentencia|declaratoria|fe de erratas|vigor|vigencia|deroga|abroga", re.I)
+# Lista de claves: cada página, sin el encabezado del DOF ni líneas vacías, con al menos esta proporción de líneas que
+# son una sola clave alfanumérica (sin espacios, con algún dígito) y al menos este número de claves. Medido el
+# 29/12/2026 en una lista real de números de identificación vehicular: 51 claves por página y ninguna otra línea.
+LISTA_MIN_LINEAS_CLAVE = 0.95
+LISTA_MIN_CLAVES = 20
+CLAVE_DE_LISTA = re.compile(r"(?=[A-Z]*\d)[A-Z0-9]{8,40}")
+ENCABEZADO_DOF = re.compile(r"(?:\d{1,4}\s+DIARIO OFICIAL\s+\S.{0,60}|\S.{0,60}\s+DIARIO OFICIAL\s+\d{1,4})")
 MAX_DIVISIONES = 3
 # USD por millón de tokens (entrada, salida). Precios oficiales al 20/11/2026.
 PRECIOS = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0)}
@@ -580,6 +587,27 @@ def es_tabla_numerica(doc: dict, blq: dict) -> bool:
     return not any(len(t) >= 25 and t in cuerpo for t in (norm(n["titulo"])[:50] for n in doc["indice"]))
 
 
+def es_lista_de_claves(doc: dict, blq: dict) -> bool:
+    """¿El bloque es pura lista de claves (por ejemplo, números de identificación vehicular), una por línea? Exige lo
+    mismo que `es_tabla_numerica`, con otra medida: en todas las páginas, quitando el encabezado del DOF y las líneas
+    vacías, casi todas las líneas son una sola clave alfanumérica en mayúsculas, sin espacios y con algún dígito, y
+    hay un mínimo de claves; ninguna palabra normativa y ningún título del índice oficial. Ante la duda, no lo es.
+    Solo sirve de respaldo en `anotar_tabla_sin_notas`: no decide qué modelo lee el bloque."""
+    paginas = re.split(r"(?m)^<<<PÁGINA \d+>>>\n", blq["texto"])[1:]
+    if not paginas:
+        return False
+    for pag in paginas:
+        lineas = [x.strip() for x in pag.splitlines() if x.strip()]
+        lineas = [x for x in lineas if not ENCABEZADO_DOF.fullmatch(x)]
+        claves = sum(1 for x in lineas if CLAVE_DE_LISTA.fullmatch(x))
+        if claves < LISTA_MIN_CLAVES or claves < LISTA_MIN_LINEAS_CLAVE * len(lineas):
+            return False
+    if PALABRAS_NORMATIVAS.search(blq["texto"]):
+        return False
+    cuerpo = norm(blq["texto"])
+    return not any(len(t) >= 25 and t in cuerpo for t in (norm(n["titulo"])[:50] for n in doc["indice"]))
+
+
 def tabla_confirmada(nota: dict) -> bool:
     """¿La nota de un bloque de tabla dice lo esperado: a lo más dos trozos, ninguno de relevancia alta o media?"""
     pubs = nota.get("publicaciones", [])
@@ -588,24 +616,32 @@ def tabla_confirmada(nota: dict) -> bool:
 
 AVISO_TABLA_SIN_NOTAS = ("tabla numérica que el lector leyó hasta el final sin anotar nada: "
                          "el control registró la continuación, no el lector")
+AVISO_LISTA_SIN_NOTAS = ("lista de claves que el lector leyó hasta el final sin anotar nada: "
+                         "el control registró la continuación, no el lector")
 
 
 def anotar_tabla_sin_notas(doc: dict, blq: dict, nota: dict) -> bool:
-    """Un bloque de pura tabla de cifras, leído hasta el final y sin ninguna publicación anotada, es la continuación
-    sin título de una publicación que empezó antes: el control registra ese trozo (sin código, para que herede el de
-    la publicación abierta) en vez de dejar el bloque sin nota. Exige las tres cosas; si falta una, no toca la nota."""
-    if nota.get("publicaciones") or not coincide_final(str(nota.get("ultima_linea_leida", "")), blq["texto"]) \
-            or not es_tabla_numerica(doc, blq):
+    """Un bloque de pura tabla de cifras o de pura lista de claves, leído hasta el final y sin ninguna publicación
+    anotada, es la continuación sin título de una publicación que empezó antes: el control registra ese trozo (sin
+    código, para que herede el de la publicación abierta) en vez de dejar el bloque sin nota. Exige las tres cosas
+    (sin publicaciones, última línea comprobada y tabla o lista confirmada); si falta una, no toca la nota."""
+    if nota.get("publicaciones") or not coincide_final(str(nota.get("ultima_linea_leida", "")), blq["texto"]):
+        return False
+    if es_tabla_numerica(doc, blq):
+        que, de_que, aviso = "tabla numérica", "tabla de cifras", AVISO_TABLA_SIN_NOTAS
+    elif es_lista_de_claves(doc, blq):
+        que, de_que, aviso = "lista de claves", "lista de claves, una por línea", AVISO_LISTA_SIN_NOTAS
+    else:
         return False
     nota["publicaciones"] = [{
-        "codigo": "", "titulo": "Continuación de tabla numérica (sin título en el bloque)", "organismo": "no consta",
+        "codigo": "", "titulo": f"Continuación de {que} (sin título en el bloque)", "organismo": "no consta",
         "pagina_inicio": blq["ini"], "pagina_fin": blq["fin"], "completa_en_bloque": False, "tipo": "otro",
-        "resumen": "Páginas de pura tabla de cifras, sin título ni texto normativo: continuación de una publicación "
+        "resumen": f"Páginas de pura {de_que}, sin título ni texto normativo: continuación de una publicación "
                    "que empezó antes. El lector no anotó nada en el bloque; este trozo lo registró el control.",
         "sujetos_obligados": "no consta", "plazos": "no consta", "vigencia": "no consta", "transitorios": "no consta",
         "efectos": "no consta", "materias": [], "relevancia": "ninguna", "citas": [], "citas_no_localizadas": 0}]
     nota["paginas_sin_nota"] = []
-    nota.setdefault("avisos", []).append(AVISO_TABLA_SIN_NOTAS)
+    nota.setdefault("avisos", []).append(aviso)
     return True
 
 
@@ -1025,7 +1061,7 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
             previa.setdefault("avisos", []).append("revalidada con la comprobación de líneas finales, sin nueva llamada")
             guardar(previa)
             est = "INTEGRO"
-        # Tabla numérica que una corrida pasada dejó sin publicaciones: la misma regla de `comprobar`, sin nueva llamada.
+        # Tabla numérica o lista de claves que una corrida pasada dejó sin publicaciones: la misma regla de `comprobar`, sin nueva llamada.
         if est == "SIN_PUBLICACIONES" and anotar_tabla_sin_notas(por_id[b["doc"]], b, previa):
             previa["estado"], previa["ultima_linea_ok"] = "INTEGRO", True
             previa["avisos"].append("revalidada sin nueva llamada")
