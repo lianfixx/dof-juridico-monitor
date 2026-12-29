@@ -19,8 +19,7 @@ ${(C.resumen||[]).length?`<div style="font-weight:600;margin-bottom:8px">Lo prin
 <div style="margin-top:18px;font-weight:600">Lo relevante</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px">${rows}</table>
 ${TERCERO?`<hr style="border:0;border-top:1px solid #e5e5e5;margin:24px 0"><div style="font-weight:600">Correo para ${esc(C.destinatario)}</div><div style="margin-top:6px;font-size:13px;color:#666">Asunto: ${esc(C.correoLic.asunto)}</div>
 <div style="margin-top:8px;padding:14px 16px;border-left:2px solid #111;background:#fafafa">${bloque(C.correoLic.parrafos)}</div>${C.comentario?`<p style="margin:18px 0 6px;font-weight:600">Comentario sugerido</p><p style="margin:0;font-style:italic;color:#333">${esc(C.comentario)}</p>`:""}`:""}
-<hr style="border:0;border-top:1px solid #e5e5e5;margin:24px 0">
-<p style="margin:0 0 6px;font-weight:600">Qué estudiar primero</p><p style="margin:0">${G.estudiar.map(s=>esc(s.tema)).join("<br>")}</p>
+<p style="margin:26px 0 6px;font-weight:600">Qué estudiar primero</p><p style="margin:0">${G.estudiar.map(s=>esc(s.tema)).join("<br>")}</p>
 <p style="margin:18px 0 6px;font-weight:600">Otros avisos</p><ul style="margin:0;padding-left:18px;color:#333;font-size:14px">${G.avisos.map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join("")}</ul><p style="margin:18px 0 6px;font-weight:600">Nota de control</p><p style="margin:0 0 8px">${esc(G.estado)}</p><ul style="margin:0;padding-left:18px;color:#333;font-size:14px">${pend}</ul>
 </div></div></body></html>`;
 require("fs").writeFileSync(P.join(OUT,`Correo_revision_${SJF?"DOF_SJF":"DOF"}_${C.sufijo}.html`),h);

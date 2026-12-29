@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Paquete — 2026-12-29: sin línea doble antes de «Qué estudiar primero»
+- Agente: Claude Code (sesión en la nube con Emi, claude-opus-5-6)
+- Solicitud: remate del cambio 1.7.0 pedido por Emi el 28/12/2026.
+- Cambios: `email.js` separa «Qué estudiar primero» con espacio y ya no con una raya, que quedaba pegada a la última fila de la tabla. Las tareas programadas de cierre del martes y del jueves ya tienen el texto vigente de `prompts/tareas/`. El primer correo con el formato nuevo salió el 29/12/2026 a las 06:35, solo a Emi y con sus cuatro adjuntos.
+- Archivos: `scripts/paquete/email.js`, este registro.
+- Verificación: `python3 -m pytest -q`, `ia/test_guard.py` y `ia/check_skill.py`.
+- Pendiente: ninguno.
 ### Lector por API — 2026-12-29: unión con la regla de listas de claves (pull request 44)
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026); conflicto de este pull request con `main` después de la fusión del 44.
