@@ -1,4 +1,4 @@
-// Contenido FICTICIO, con la forma aprobada por Emi el 24/11/2026 (una sola tabla, correo BLUF). No es material de trabajo.
+// Contenido FICTICIO, con la forma aprobada por Emi el 24/11/2026 (una sola tabla) y el resumen solo para Emi del 28/12/2026. No es material de trabajo.
 module.exports = {
  "sufijo": "01-03_03-03-2027",
  "fecha": "1 al 3 de marzo de 2027",
@@ -46,16 +46,11 @@ module.exports = {
    ]
   }
  ],
- "correoLic": {
-  "asunto": "Actualización DOF y Semanario Judicial | 1 al 3 de marzo de 2027",
-  "parrafos": [
-   "Licenciado, buen día. Le comparto la actualización del DOF y del Semanario Judicial de la Federación del 1 al 3 de marzo de 2027.",
-   "Lo principal son dos jurisprudencias del Pleno de la Corte, obligatorias desde el 1 de marzo.",
-   "La P./J. 10/2027 resuelve que la notificación por estrados solo procede cuando el domicilio no puede localizarse después de dos visitas en días distintos. Sirve para impugnar notificaciones hechas sin agotar esas visitas, que son frecuentes en los procedimientos de cobro.",
-   "La P./J. 11/2027 precisa que el plazo para ampliar la demanda de nulidad corre desde que el actor conoce la resolución complementaria y no desde su emisión. Permite ampliar en asuntos que el tribunal daba por extemporáneos, y a mi juicio es la de uso más inmediato.",
-   "En el DOF, el Tribunal Federal de Justicia Administrativa publicó sus días inhábiles de Semana Santa, del 22 al 26 de marzo.",
-   "Adjunto el reporte. Quedo atento a sus comentarios.",
-   "Emiliano García Milla"
-  ]
- }
+ "resumen": [
+  "Lo principal son dos jurisprudencias del Pleno de la Corte, obligatorias desde el 1 de marzo.",
+  "La P./J. 10/2027 resuelve que la notificación por estrados solo procede cuando el domicilio no puede localizarse después de dos visitas en días distintos. Sirve para impugnar notificaciones hechas sin agotar esas visitas.",
+  "La P./J. 11/2027 precisa que el plazo para ampliar la demanda de nulidad corre desde que el actor conoce la resolución complementaria y no desde su emisión. Permite ampliar en asuntos que el tribunal daba por extemporáneos.",
+  "En el DOF, el Tribunal Federal de Justicia Administrativa publicó sus días inhábiles de Semana Santa, del 22 al 26 de marzo.",
+  "La de uso más inmediato es la 11/2027, porque abre la ampliación en juicios que ya están en trámite."
+ ]
 };

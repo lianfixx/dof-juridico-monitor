@@ -1,17 +1,17 @@
 ---
 name: dof-castorena
-description: Revisa el Diario Oficial de la Federación (DOF) y prepara la actualización jurídica semanal para el Lic. Castorena (martes y jueves), con la síntesis del SJF semanal, fuentes oficiales verificadas, reporte ejecutivo minimalista en PDF, guía de estudio, comentario sugerido y correo BLUF para revisión de Emi. Úsalo siempre que el usuario mencione DOF, Diario Oficial, actualización DOF, SJF semanal, reporte para Castorena, monitor jurídico, novedades fiscales, PLD, administrativas o de amparo publicadas en el DOF, o pida revisar, corregir o rehacer un reporte DOF anterior, aunque no diga «skill» ni «Castorena». No usar para redacción jurídica genérica ni expedientes de clientes.
+description: Revisa el Diario Oficial de la Federación (DOF) y prepara la actualización jurídica semanal de Emi (martes y jueves), solo para él, con la síntesis del SJF semanal, fuentes oficiales verificadas, reporte minimalista en PDF, guía de estudio y un correo que abre con lo principal. Úsalo siempre que el usuario mencione DOF, Diario Oficial, actualización DOF, SJF semanal, monitor jurídico, novedades fiscales, PLD, administrativas o de amparo publicadas en el DOF, o pida revisar, corregir o rehacer un reporte DOF anterior, aunque no diga «skill» ni «Castorena». No usar para redacción jurídica genérica ni expedientes de clientes.
 metadata:
-  version: "1.6.2"
-  release_date: "2026-11-09"
+  version: "1.7.0"
+  release_date: "2026-12-28"
   language: "es-MX"
   jurisdiction: "MX"
 ---
 
-# DOF Castorena · Skill 1.6.2
+# DOF Castorena · Skill 1.7.0
 
 ## Propósito
-Preparar para Emiliano García Milla una actualización jurídica del DOF que pueda revisar antes de decidir si la envía al Lic. Guillermo Castorena Álvarez. Priorizar Fiscal, Compliance/PLD-FT, Administrativo y Amparo. Incluir también lo importante de la vida pública del país (política, social y de Presidencia): desde el 26/11/2026, por decisión de Emi, todo lo importante debe estar. La relevancia de cada publicación se califica con [la escala de relevancia](references/relevancia.md), la misma para el lector por API y para la suscripción. No enviar al Licenciado ni crear borradores a terceros.
+Preparar para Emiliano García Milla una actualización jurídica del DOF y del Semanario. Desde el 28/12/2026, por decisión suya, es solo para él: no se redacta correo, comentario ni versión para el Lic. Castorena. El nombre de la skill se conserva hasta que Emi lo cambie. Priorizar Fiscal, Compliance/PLD-FT, Administrativo y Amparo. Incluir también lo importante de la vida pública del país (política, social y de Presidencia): desde el 26/11/2026, por decisión de Emi, todo lo importante debe estar. La relevancia de cada publicación se califica con [la escala de relevancia](references/relevancia.md), la misma para el lector por API y para la suscripción. No escribir ni crear borradores a terceros.
 
 ## Periodicidad
 Martes: viernes anterior, lunes y martes. Jueves: miércoles y jueves. Zona America/Mexico_City; objetivo: paquete terminado en el correo de Emi alrededor de las 07:30 (cierre automático desde las 05:50 los martes y 06:05 los jueves), sin prometer cumplimiento cuando existan bloqueos. Complementar con correcciones, fes de erratas, ediciones tardías y fines de semana desde el corte anterior. Registrar hora real de última consulta.
@@ -28,8 +28,7 @@ Martes: viernes anterior, lunes y martes. Jueves: miércoles y jueves. Zona Amer
 No generar ni enviar un paquete presentado como final antes de terminar la lectura exhaustiva y una investigación jurídica profunda, razonada, crítica, argumentada y verificada. Si hay fuentes inaccesibles, explicar con precisión el bloqueo, sin inventar contenido ni declarar final. La concisión del reporte no reduce el alcance de la investigación. Estas reglas prevalecen sobre cualquier referencia histórica a revisión selectiva.
 
 ## Entregables
-**Para el Lic. Castorena:** PDF «Actualización DOF | [fecha]» y texto de correo BLUF para revisión de Emi. Reporte sin controles operativos, metodología, guía ni portada vacía.
-**Solo para Emi:** DOCX editable del reporte, guía de estudio/control PDF y DOCX, comentario sugerido separado (40–70 palabras), correo completo (120–230 palabras, BLUF) y bitácora interna. Desde el 24/11/2026 el correo al Licenciado lleva la opinión de Emi ya escrita, natural y en primera persona, en lugar del espacio «Comentario personal»; el comentario sugerido la desarrolla para Emi.
+Todo es para Emi: reporte «Actualización DOF | [fecha]» en PDF y DOCX, sin controles operativos, metodología ni portada vacía; guía de estudio y control en PDF y DOCX; correo HTML que abre con «Lo principal» (80–200 palabras); y bitácora interna.
 
 ## Estilo aprobado (obligatorio)
 - Diseño minimalista editorial: fondo blanco, negro y grises neutros, sin bloques de colores tipo IA, dashboards, iconos, degradados o adornos.
@@ -37,14 +36,14 @@ No generar ni enviar un paquete presentado como final antes de terminar la lectu
 - Cada hallazgo lleva su fuente oficial DIRECTAMENTE EN SU FILA, con nombre identificable y enlace comprobado. Cuando haya varias fuentes (IMPI, PRODECON, TFJA), separarlas claramente dentro de la misma fila.
 - No incluir la leyenda «Periodo revisado: ... · Ediciones oficiales ... · Revisión cerrada para el encargo del despacho», ni frases internas equivalentes.
 - Redacción: seguir íntegra [redacción](references/redaccion.md), obligatoria desde la 1.4.0. El reporte debe leerse como escrito por Emi: frases completas, primero el cambio y su efecto y después el fundamento entre paréntesis, cifras sin comillas angulares, sin dos puntos dentro del texto, una fila por asunto con sus medidas por columna y nada repetido. La guía enseña cada tema desde cero con siete apartados fijos. Antes de armar, `node scripts/paquete/estilo.js <carpeta>` sin errores. Conservar el contenido sustantivo aprobado al hacer solo cambios visuales.
-- Correo personal a Emi: HTML responsive con fondo gris muy claro, contenedor blanco (~640 px), líneas finas, tipografía sistema, secciones «PARA EL LIC. CASTORENA» y «SOLO PARA TI», hallazgos, texto íntegro del correo al Licenciado, comentario sugerido separado, qué estudiar primero y nota breve de control. Sin logos inventados.
-- Correo al Licenciado inicia «Licenciado, buen día. Le comparto la actualización del DOF correspondiente a ...»; firma «Emiliano García Milla». BLUF, directo y sin burocratismos.
+- Correo a Emi: HTML responsive con fondo gris muy claro, contenedor blanco (~640 px), líneas finas y tipografía sistema. En este orden, «Lo principal», «Lo relevante», «Qué estudiar primero», «Otros avisos» y «Nota de control». Sin saludo, sin firma y sin logos inventados.
+- Si un trabajo nuevo pide un correo para otra persona, la forma está guardada y apagada en [redacción](references/redaccion.md).
 
 ## Envío y verificación
-Solo tras superar el control exhaustivo y verificar los cuatro archivos, enviar UN correo a emilianogarciamilla@gmail.com, sin CC/CCO, si Gmail está disponible y autorizado. Antes buscar duplicados en Enviados; adjuntar cuatro archivos reales (PDF del Licenciado, DOCX editable, guía PDF y DOCX), confirmar respuesta de Gmail y releer metadatos y adjuntos. No enviar al Licenciado. Si el usuario solo pide actualización de repositorio, no enviar correos.
+Solo tras superar el control exhaustivo y verificar los cuatro archivos, enviar UN correo a emilianogarciamilla@gmail.com, sin CC/CCO, si Gmail está disponible y autorizado. Antes buscar duplicados en Enviados; adjuntar cuatro archivos reales (reporte PDF y DOCX, guía PDF y DOCX), confirmar respuesta de Gmail y releer metadatos y adjuntos. A nadie más. Si el usuario solo pide actualización de repositorio, no enviar correos.
 
 ## Referencias
-Consultar AGENTS.md, docs/SPECIFICATION.md, docs/WORKFLOW.md, docs/QUALITY_GATE.md, prompts/master.md y config/default.yaml. Ante conflicto, no debilitar verificación jurídica ni declarar cobertura completa sin prueba. Este SKILL.md define la presentación final aprobada para Castorena.
+Consultar AGENTS.md, docs/SPECIFICATION.md, docs/WORKFLOW.md, docs/QUALITY_GATE.md, prompts/master.md y config/default.yaml. Ante conflicto, no debilitar verificación jurídica ni declarar cobertura completa sin prueba. Este SKILL.md define la presentación final aprobada por Emi.
 
 ## Calendario, SJF y desbloqueo
 - Martes (cierre desde las 05:50 America/Mexico_City): DOF + SJF del último viernes efectivamente publicado, en un solo correo cuyos adjuntos son exactamente cuatro archivos conjuntos (reporte PDF/DOCX y guía PDF/DOCX).
@@ -52,7 +51,7 @@ Consultar AGENTS.md, docs/SPECIFICATION.md, docs/WORKFLOW.md, docs/QUALITY_GATE.
 - Viernes, 15:30 (ventana flexible): revisión SJF interna; no crea un envío semanal adicional por defecto.
 - Lunes y miércoles, 21:30: lector nocturno; baja y lee lo ya publicado del periodo para que el cierre de la mañana solo lea la edición del día.
 - Un paquete parcial nunca se presenta ni se envía como final.
-- Destinatario único: emilianogarciamilla@gmail.com, sin CC/CCO; nunca el Licenciado.
+- Destinatario único: emilianogarciamilla@gmail.com, sin CC/CCO; nadie más.
 
 Antes de cualquier operación SJF o de distribución semanal, leer íntegra [SJF y distribución](references/sjf-y-distribucion.md); ante cualquier documento, página, anexo o edición que no pueda leerse íntegramente (bloqueo), leer íntegro [Desbloqueo](references/desbloqueo.md) antes de pedir archivos a Emi. Lo movido a esas referencias conserva su fuerza obligatoria y sus reglas de precedencia («prevalece sobre toda referencia anterior…»), y la lectura exhaustiva prevalece sobre cualquier simplificación de este resumen.
 

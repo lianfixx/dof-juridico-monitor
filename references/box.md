@@ -11,7 +11,7 @@ Complemento operativo de [SKILL.md](../SKILL.md), vigente desde la skill 1.2.0 (
 | **TinyFish** | Cotejo de títulos de notas en paralelo (`fetch_content`, hasta 10 URLs); vigilancia de vespertinas y extraordinarias (`create_monitor`); navegador de reserva para el SJF | PDFs escaneados ni archivos binarios |
 | **Mac de Emi** (chat vinculado) | Copia de los entregables en `~/Downloads/DOF Castorena/AAAA-MM-DD/`; último recurso para SJF y OCR (panel del navegador) | Nada de la ejecución normal: no se depende de que esté encendida |
 | **GitHub `lianfixx/dof-juridico-monitor`** (público) | Skill, scripts (`scripts/box/`), registro de cambios | Fuentes, notas ni entregas: material de trabajo, nunca en un repositorio público |
-| **Gmail / Drive de Emi** | Un correo a `emilianogarciamilla@gmail.com` con los cuatro adjuntos; copia de respaldo en Drive | Nunca al Licenciado ni a terceros |
+| **Gmail / Drive de Emi** | Un correo a `emilianogarciamilla@gmail.com` con los cuatro adjuntos; copia de respaldo en Drive | Nunca a terceros |
 
 ## El box: carpeta `/workspace/dof`
 
@@ -65,7 +65,7 @@ Cada llamada a `mcp__box__shell` tiene un tope de 600 s; si se rebasa, la sesió
 
 El texto íntegro de cada tarea programada está en [`prompts/tareas/`](../prompts/tareas/); si se cambia una tarea, se cambia también ese archivo en el mismo commit.
 
-Objetivo: paquete terminado en el correo de Emi alrededor de las 07:30; él revisa y lo reenvía al Licenciado a las 12:00. Un paquete PARCIAL sale a la misma hora con el asunto marcado y los faltantes exactos; nunca se presenta como final.
+Objetivo: paquete terminado en el correo de Emi alrededor de las 07:30; es solo para él (28/12/2026). Un paquete PARCIAL sale a la misma hora con el asunto marcado y los faltantes exactos; nunca se presenta como final.
 
 ## Plan A, B y C por paso
 
@@ -90,7 +90,7 @@ Regla: ningún paso se detiene en un aviso. Se agotan A, B y C, la bitácora reg
 4. **Auditoría literal:** cada dato del reporte y la guía (plazos, montos, reglas, votaciones, registros) se encuentra textualmente en la fuente (`tools/audit.py` del paquete, 100 %).
 5. **Auditor independiente:** un agente que no vio la redacción la contrasta con la fuente; cada hallazgo se corrige o se refuta por escrito.
 6. **Enlaces:** cada nota del DOF se abre y su título coincide (TinyFish en paralelo); cada registro del SJF se abre.
-7. **Forma:** redacción conforme a [redaccion.md](redaccion.md) y `estilo.js` sin errores; comentario 40–70 palabras; correo 120–230, BLUF; sin leyendas visibles; PDF renderizado y revisado; exactamente cuatro archivos.
+7. **Forma:** redacción conforme a [redaccion.md](redaccion.md) y `estilo.js` sin errores; «Lo principal» de 80 a 200 palabras; sin leyendas visibles; PDF renderizado y revisado; exactamente cuatro archivos.
 8. **Envío:** solo `emilianogarciamilla@gmail.com`, sin CC/CCO; duplicados buscados en Enviados; confirmación de Gmail releída.
 
 ## Primer mes

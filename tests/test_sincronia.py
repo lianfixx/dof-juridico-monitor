@@ -111,7 +111,7 @@ def test_la_forma_aprobada_el_24_11_pasa_el_estilo_y_sale_en_una_sola_tabla(tmp_
     assert r.returncode == 0 and "0 errores" in r.stdout, r.stdout
     assert "no menciona la P./J." not in r.stdout
     (tmp_path / "guia.js").write_text('module.exports = { titulo: "g", estado: "e", estudiar: [], cobertura: [], avisos: [], pendientes: [] };', encoding="utf-8")
-    (tmp_path / "content.js").write_text((d / "content.js").read_text(encoding="utf-8").replace("module.exports = {", 'module.exports = { comentario: "c",', 1), encoding="utf-8")
+    (tmp_path / "content.js").write_text((d / "content.js").read_text(encoding="utf-8"), encoding="utf-8")
     b = subprocess.run(["node", str(RAIZ / "scripts/paquete/build.js"), str(tmp_path), str(tmp_path)], capture_output=True, text=True)
     if "Cannot find module 'docx'" in b.stderr:
         return
@@ -137,17 +137,17 @@ def test_la_forma_aprobada_el_24_11_pasa_el_estilo_y_sale_en_una_sola_tabla(tmp_
 
 def test_reglas_de_la_tabla_unica_en_todo_el_metodo():
     for f in ("prompts/tareas/cierre-martes.md", "prompts/tareas/cierre-jueves.md"):
-        assert "título de una sola tabla" in texto(f) and "120–230" in texto(f) and "80–130" not in texto(f), f
+        assert "título de una sola tabla" in texto(f) and "80–200 palabras" in texto(f) and "80–130" not in texto(f), f
     assert "Lo que Emi cambió en su versión final del 24 de noviembre de 2026" in texto("references/redaccion.md")
     assert "Vigencia/obligatoriedad" in texto("SKILL.md") and "80–130" not in texto("SKILL.md")
 
 
 def test_respuestas_de_emi_del_24_11():
-    # 1) el recorte de filas fue de esa semana; 2) el cierre escribe la opinión de Emi; 3) «por qué importa» siempre con frase.
+    # 1) el recorte de filas fue de esa semana; 2) la opinión escrita por el cierre se retiró con el correo al Licenciado (28/12/2026); 3) «por qué importa» siempre con frase.
     for f in ("prompts/tareas/cierre-martes.md", "prompts/tareas/cierre-jueves.md", "references/redaccion.md", "SKILL.md"):
         assert "[Espacio para mi opinión" not in texto(f), f
     for f in ("prompts/tareas/cierre-martes.md", "prompts/tareas/cierre-jueves.md"):
-        assert "la opinión de Emi ya escrita" in texto(f) and "siempre con frase" in texto(f), f
+        assert "siempre con frase" in texto(f), f
     assert "Pocas filas" not in texto("references/redaccion.md") and "Siempre lleva frase" in texto("references/redaccion.md")
 
 
@@ -218,3 +218,36 @@ def test_el_numero_de_pagina_sale_aunque_la_libreria_parta_el_campo(tmp_path):
     nuevo = zipfile.ZipFile(salida).read("word/footer1.xml").decode("utf-8")
     assert nuevo.count("<w:t>1</w:t>") == 1
     assert nuevo.index('fldCharType="separate"') < nuevo.index("<w:t>1</w:t>") < nuevo.index('fldCharType="end"')
+
+
+def test_el_dof_es_solo_para_emi(tmp_path):
+    """28/12/2026: «el DOF es solo para mí». Nada para el Licenciado en las tareas, el correo ni la guía."""
+    for f in ("prompts/tareas/cierre-martes.md", "prompts/tareas/cierre-jueves.md"):
+        t = texto(f)
+        assert "solo para Emi" in t and "`resumen`" in t and "Licenciado, buen día" not in t and "comentario sugerido" not in t, f
+    assert "solo para él" in texto("SKILL.md") and "PARA EL LIC. CASTORENA" not in texto("scripts/paquete/email.js")
+    if not shutil.which("node"):
+        return
+    base = texto("tests/fixtures/entrega_ficticia/content.js")
+    guia = 'module.exports = { titulo: "g", estado: "e", estudiar: [], cobertura: [], avisos: ["a"], pendientes: ["p"] };'
+    correo = ' correoLic: { asunto: "x", parrafos: ["Buen día.", "Lo principal."] }, comentario: "c",'
+
+    def correr(nombre, contenido, script):
+        d = tmp_path / nombre
+        d.mkdir(exist_ok=True)
+        (d / "content.js").write_text(contenido, encoding="utf-8")
+        (d / "guia.js").write_text(guia, encoding="utf-8")
+        r = subprocess.run(["node", str(RAIZ / "scripts/paquete" / script), str(d), str(d)], capture_output=True, text=True)
+        return r, d
+    r, d = correr("emi", base, "email.js")
+    html = next(d.glob("Correo_revision_*.html")).read_text(encoding="utf-8")
+    assert r.returncode == 0 and "Lo principal" in html and html.index("Lo principal") < html.index("Lo relevante")
+    assert "Castorena" not in html and "Licenciado" not in html and "Comentario sugerido" not in html and "Asunto:" not in html
+    # Si alguien vuelve a escribir el correo al tercero sin que Emi lo haya encendido, el revisor lo detiene y no sale.
+    r, _ = correr("sin_permiso", base.replace("module.exports = {", "module.exports = {" + correo, 1), "estilo.js")
+    assert r.returncode == 1 and "solo para Emi" in r.stdout
+    r, d = correr("sin_permiso", base.replace("module.exports = {", "module.exports = {" + correo, 1), "email.js")
+    assert "Buen día." not in next(d.glob("Correo_revision_*.html")).read_text(encoding="utf-8")
+    # Para un trabajo nuevo se enciende con `destinatario`.
+    r, d = correr("trabajo_nuevo", base.replace("module.exports = {", 'module.exports = { destinatario: "la socia",' + correo, 1), "email.js")
+    assert "Correo para la socia" in next(d.glob("Correo_revision_*.html")).read_text(encoding="utf-8")

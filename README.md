@@ -24,7 +24,7 @@ No depende de ChatGPT, de una conversación previa ni de servidores privados de 
 
 ## Entregables
 **Despacho:** reporte PDF + correo BLUF para revisión humana.
-**Operador:** editable DOCX + guía PDF/DOCX + comentario + bitácora.
+**Operador:** editable DOCX + guía PDF/DOCX + bitácora.
 
 ## Semanario Judicial semanal
 
@@ -44,7 +44,7 @@ La extensión se documentó el 15-10-2026; su primer corte previsto es el 16-10-
 - [scripts/box/](scripts/box/): copias canónicas de los scripts del box «main» de Simular; [scripts/paquete/](scripts/paquete/README.md): armado de los cuatro archivos y del correo; [prompts/tareas/](prompts/tareas/): texto íntegro de las cuatro tareas programadas.
 - Para instalar la skill en claude.ai: `sh scripts/empaquetar_skill.sh` genera un ZIP con un solo SKILL.md (claude.ai rechaza el ZIP del repositorio completo porque los puentes de `.agents/` y `.claude/` cuentan como SKILL.md adicionales).
 - Reporte blanco/negro/grises, fuentes directas dentro de cada fila, sin leyendas operativas, con «Lo relevante» como título de una sola tabla ejecutiva (DOF y Semanario).
-- Paquete completo para Emi: PDF del Licenciado, editable DOCX, guía PDF/DOCX, comentario sugerido separado y correo HTML BLUF.
+- Paquete completo para Emi: reporte PDF y DOCX, guía PDF/DOCX y correo HTML que abre con lo principal. Solo para él desde el 28/12/2026.
 - Revisión profesional proporcional al encargo: distinguirla expresamente de la certificación exhaustiva de cobertura. Los requisitos estrictos de cobertura completa no cambian.
 
 ## Inicio
@@ -83,4 +83,4 @@ Ver [operación asistida y enlaces oficiales](docs/sjf/OPERACION.md). El comando
 | Martes 05:50 (lector nocturno el lunes 21:41) | DOF + SJF del viernes publicado | Uno, únicamente tras auditoría completa | Cuatro archivos conjuntos: reporte PDF/DOCX y guía PDF/DOCX |
 | Jueves 06:05 (lector nocturno el miércoles 21:41) | DOF exclusivamente | Uno, únicamente tras auditoría DOF completa | Cuatro archivos DOF: reporte PDF/DOCX y guía PDF/DOCX |
 
-El jueves nunca incluye una sección SJF. Las novedades judiciales sobrevenidas quedan para el martes siguiente; el jueves puede cerrarse aunque SJF tenga pendientes. El martes no se declara completo si DOF o SJF carecen de lectura íntegra. Objetivo: paquete en el correo de Emi alrededor de las 07:30; él revisa y reenvía al Licenciado a las 12:00. El repositorio documenta la política y el texto de las tareas; no demuestra por sí mismo ejecución automática ni envíos.
+El jueves nunca incluye una sección SJF. Las novedades judiciales sobrevenidas quedan para el martes siguiente; el jueves puede cerrarse aunque SJF tenga pendientes. El martes no se declara completo si DOF o SJF carecen de lectura íntegra. Objetivo: paquete en el correo de Emi alrededor de las 07:30; es solo para él (28/12/2026). El repositorio documenta la política y el texto de las tareas; no demuestra por sí mismo ejecución automática ni envíos.

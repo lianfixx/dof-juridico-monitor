@@ -3,6 +3,13 @@
 Formato inspirado en Keep a Changelog. Versionado SemVer.
 
 ## [Unreleased]
+### Skill 1.7.0 — 2026-12-28: el DOF es solo para Emi
+- Agente: Claude Code (sesión en la nube con Emi, claude-opus-5-6)
+- Solicitud: Emi, 28/12/2026, en chat, sobre para quién es el DOF: «es solo para mí justamente».
+- Cambios: ya no se redacta correo ni comentario para el Lic. Castorena. El correo a Emi abre con «Lo principal» (`resumen` en content.js, 80–200 palabras, sin saludo ni firma) y sigue con lo relevante, qué estudiar primero, otros avisos y la nota de control. La guía deja de decir que no forma parte del envío y pierde el comentario sugerido. El reporte, la guía, la lectura íntegra, las compuertas, los horarios, los cuatro adjuntos y los asuntos del correo no cambian. El correo a un tercero se conserva apagado para un trabajo nuevo: solo sale si content.js trae `destinatario`, y `estilo.js` marca error si alguien lo escribe sin eso. El núcleo de redacción, que también lee el lector por API, dice «a un colega» en lugar de «al Licenciado».
+- Archivos: `SKILL.md` y sus puentes, `references/redaccion.md`, `references/box.md`, `references/sjf-y-distribucion.md`, `scripts/paquete/` (email.js, build.js, estilo.js, content.ejemplo.js, README.md), `prompts/tareas/cierre-martes.md`, `prompts/tareas/cierre-jueves.md`, `templates/`, `docs/`, `README.md` y `tests/`.
+- Verificación: `python3 -m pytest -q` (139 aprobadas, con una prueba nueva de este cambio), `ia/check_skill.py`, `ia/test_guard.py` y una entrega ficticia armada y revisada a la vista (correo, reporte y guía). Las dos tareas de cierre se actualizan con el texto de `prompts/tareas/`.
+- Pendiente: el lector nocturno y el del viernes aún dicen «para el Lic. Castorena» en su presentación; no redactan nada para él y no cambia su trabajo.
 ### Lector por API — 2026-12-22: un bloque de tabla numérica que el lector no anota ya no deja la entrega en PARCIAL
 - Agente: Claude Code (ejecución programada)
 - Solicitud: tarea programada «DOF · guardia del lector por API» (pedida por Emi el 23/11/2026)

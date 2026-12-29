@@ -62,7 +62,6 @@ function reportDoc() {
 function guideDoc() {
   const kids = [
     p(t(G.titulo, { bold: true, size: 28 }), { after: 40 }),
-    p(t("Material interno. No forma parte del envío al Licenciado.", { size: 16, color: GRAY }), { after: 60 }),
     rule(),
     p(t("Estado", { bold: true, size: 21 }), { after: 80 }),
     p(t(G.estado, { size: 19 }), { after: 200 }),
@@ -78,16 +77,18 @@ function guideDoc() {
     new TableCell({ width: { size: widths[0], type: WidthType.DXA }, borders: cellBorders, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [p(t(a, { bold: true, size: 17 }), { after: 0 })] }),
     new TableCell({ width: { size: widths[1], type: WidthType.DXA }, borders: cellBorders, margins: { top: 80, bottom: 80, left: 80, right: 80 }, children: [p(t(b, { size: 17 }), { after: 0 })] }),
   ] })) }));
-  kids.push(p(t("Avisos que podrían interesar al despacho", { bold: true, size: 21 }), { before: 280, after: 120, keepNext: true }));
+  kids.push(p(t("Otros avisos", { bold: true, size: 21 }), { before: 280, after: 120, keepNext: true }));
   G.avisos.forEach((x) => kids.push(p(t(x, { size: 18 }), { after: 80, line: 264, numbering: { reference: "b", level: 0 } })));
   kids.push(p(t("Pendientes concretos (desbloqueo)", { bold: true, size: 21 }), { before: 280, after: 120 }));
   G.pendientes.forEach((x) => kids.push(p(t(x, { size: 18 }), { after: 80, line: 264, numbering: { reference: "b", level: 0 } })));
-  kids.push(p(t("Comentario sugerido", { bold: true, size: 21 }), { before: 280, after: 100 }));
-  kids.push(p(t(C.comentario, { size: 18, italics: true }), { after: 80, line: 276 }));
+  if (C.comentario && C.destinatario) { // apagado desde el 28/12/2026: el DOF es solo para Emi
+    kids.push(p(t("Comentario sugerido", { bold: true, size: 21 }), { before: 280, after: 100 }));
+    kids.push(p(t(C.comentario, { size: 18, italics: true }), { after: 80, line: 276 }));
+  }
   return new Document({
     creator: "Emiliano García Milla", title: G.titulo,
     numbering: { config: [{ reference: "b", levels: [{ level: 0, format: LevelFormat.BULLET, text: "–", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 360, hanging: 240 } } } }] }] },
-    sections: [{ properties: { page }, footers: { default: footer("Guía interna · " + C.fecha) }, children: kids }],
+    sections: [{ properties: { page }, footers: { default: footer("Guía de estudio · " + C.fecha) }, children: kids }],
   });
 }
 
