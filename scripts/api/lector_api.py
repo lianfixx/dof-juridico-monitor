@@ -20,8 +20,10 @@ Qué hace, en este orden:
      con llamadas directas. Con `--sin-lote`, todo con llamadas directas.
   4. Comprueba cada respuesta: la última línea debe estar entre las líneas finales del bloque;
      cada cita literal debe estar en el texto; cada código de nota debe existir en el índice
-     oficial de la edición. Lo que no se comprueba se descarta y se anota. Una respuesta cortada
-     por longitud parte el bloque en dos mitades y las lee por separado.
+     oficial de la edición. Lo que no se comprueba se descarta y se anota. Una publicación que el
+     lector tomó del índice y no del texto del bloque (sin citas ni datos, y con un título que no
+     está en esas páginas) se quita y se anota. Una respuesta cortada por longitud parte el bloque
+     en dos mitades y las lee por separado.
   5. Cruza las notas con el índice oficial: los títulos del índice que nadie anotó quedan en
      «por verificar».
   6. Arma el inventario y los pendientes con código (no con el modelo); el modelo de síntesis
@@ -54,6 +56,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -83,6 +86,17 @@ LISTA_MIN_LINEAS_CLAVE = 0.95
 LISTA_MIN_CLAVES = 20
 CLAVE_DE_LISTA = re.compile(r"(?=[A-Z]*\d)[A-Z0-9]{8,40}")
 ENCABEZADO_DOF = re.compile(r"(?:\d{1,4}\s+DIARIO OFICIAL\s+\S.{0,60}|\S.{0,60}\s+DIARIO OFICIAL\s+\d{1,4})")
+# Página de contenido de una edición (su índice impreso, al principio): la cabecera sola en un renglón o al menos dos
+# renglones de índice (guía de puntos y número de página). Medido el 31/12/2026 en las 32 ediciones guardadas: el
+# contenido empieza en la página 1, ocupa cinco páginas como máximo y cada una cumple una de las dos cosas.
+CABECERA_DE_CONTENIDO = re.compile(r"\s*(?:CONTENIDO|[IÍ]NDICE)\s*")
+RENGLON_DE_INDICE = re.compile(r"\.{4,}\s*\d{1,4}\s*$")
+MIN_RENGLONES_DE_INDICE = 2
+# Publicación fantasma: su título se compara por este prefijo (sin acentos, espacios ni puntuación); un título más
+# corto que el mínimo no se puede comparar y no prueba nada.
+FANTASMA_PREFIJO = 60
+FANTASMA_MIN_TITULO = 25
+CAMPOS_DE_FONDO = ("sujetos_obligados", "plazos", "vigencia", "transitorios", "efectos")
 MAX_DIVISIONES = 3
 # USD por millón de tokens (entrada, salida). Precios oficiales al 20/11/2026.
 PRECIOS = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0)}
@@ -621,6 +635,86 @@ def anotar_tabla_sin_notas(doc: dict, blq: dict, nota: dict) -> bool:
     return True
 
 
+def plano(t: str) -> str:
+    """Texto para comparar títulos: minúsculas, sin acentos, sin espacios ni puntuación."""
+    t = unicodedata.normalize("NFD", str(t))
+    return re.sub(r"[^a-z0-9]", "", "".join(c for c in t if not unicodedata.combining(c)).lower())
+
+
+def _paginas_del_bloque(blq: dict) -> list[tuple[int, str]]:
+    partes = re.split(r"(?m)^<<<PÁGINA (\d+)>>>\n", blq["texto"] + "\n")
+    return [(int(partes[k]), partes[k + 1]) for k in range(1, len(partes) - 1, 2)]
+
+
+def paginas_de_contenido(doc: dict, blq: dict) -> set[int]:
+    """Páginas del bloque que son el contenido de la edición (su índice impreso, con todos los títulos): solo en una
+    edición, no en un anexo; seguidas desde la página 1, mientras cada una traiga la cabecera «CONTENIDO» o «INDICE»
+    sola en un renglón o al menos dos renglones de índice (guía de puntos y número de página). Ante la duda, ninguna:
+    un «INDICE» a media edición es parte de una publicación."""
+    salida: set[int] = set()
+    if doc.get("tipo") != "edicion" or blq["ini"] != 1:
+        return salida
+    for n, texto in _paginas_del_bloque(blq):
+        lineas = texto.splitlines()
+        if n != len(salida) + 1 or not (any(CABECERA_DE_CONTENIDO.fullmatch(x) for x in lineas)
+                                        or sum(1 for x in lineas if RENGLON_DE_INDICE.search(x)) >= MIN_RENGLONES_DE_INDICE):
+            break
+        salida.add(n)
+    return salida
+
+
+def _paginas_sin_nota(blq: dict, pubs: list) -> list[int]:
+    cubiertas: set[int] = set()
+    for p in pubs:
+        try:
+            cubiertas.update(range(int(p["pagina_inicio"]), int(p["pagina_fin"]) + 1))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return [n for n in range(blq["ini"], blq["fin"] + 1) if n not in cubiertas]
+
+
+def quitar_publicaciones_fantasma(doc: dict, blq: dict, nota: dict) -> int:
+    """Quita de la nota las publicaciones que el lector tomó del índice de la edición y no del texto del bloque (el
+    índice viaja en la instrucción y en la página de contenido; a veces el lector «anota» lo que no ve). Devuelve
+    cuántas quitó. Una publicación se quita solo si cumple todo esto, decidido aquí y no por el modelo:
+      - tiene código del índice oficial;
+      - el lector no dio ninguna cita (ni localizada ni sin localizar);
+      - sujetos obligados, plazos, vigencia, transitorios y efectos están en «no consta» o vacíos;
+      - su título del índice (que debe ser comparable) no aparece en el texto del bloque fuera de las páginas de
+        contenido de la edición, y el título que dio el lector tampoco;
+      - en el bloque queda al menos otra publicación.
+    Si falla una, nada cambia: una nota mínima legítima (edicto, aviso) tiene su título en el bloque. Cada entrada
+    quitada deja un aviso con su código, y las páginas que solo ella cubría vuelven a «sin publicación anotada»."""
+    pubs = nota.get("publicaciones")
+    if not isinstance(pubs, list) or len(pubs) < 2 or not all(isinstance(p, dict) for p in pubs):
+        return 0
+    titulos = {n["codigo"]: n["titulo"] for n in doc["indice"]}
+    candidatas = [p for p in pubs if isinstance(p.get("codigo"), str) and p["codigo"] in titulos
+                  and not p.get("citas") and not p.get("citas_no_localizadas")
+                  and all(plano(p.get(k) or "") in ("", "noconsta") for k in CAMPOS_DE_FONDO)
+                  and len(plano(titulos[p["codigo"]])) >= FANTASMA_MIN_TITULO]
+    if not candidatas:
+        return 0
+    contenido = paginas_de_contenido(doc, blq)
+    cuerpo = plano("\n".join(t for n, t in _paginas_del_bloque(blq) if n not in contenido))
+
+    def esta(titulo: object) -> bool:
+        t = plano(titulo or "")[:FANTASMA_PREFIJO]
+        return len(t) >= FANTASMA_MIN_TITULO and t in cuerpo
+
+    fantasmas = [p for p in candidatas if not esta(titulos[p["codigo"]]) and not esta(p.get("titulo"))]
+    if not fantasmas or len(fantasmas) == len(pubs):
+        return 0
+    nota["publicaciones"] = [p for p in pubs if not any(p is f for f in fantasmas)]
+    nota["paginas_sin_nota"] = _paginas_sin_nota(blq, nota["publicaciones"])
+    if not isinstance(nota.get("avisos"), list):
+        nota["avisos"] = []
+    nota["avisos"].extend(
+        f"el control quitó la nota de {f['codigo']}: el lector la tomó del índice de la edición (sin citas ni datos) "
+        "y su título no está en el texto del bloque" for f in fantasmas)
+    return len(fantasmas)
+
+
 def mensaje_bloque(doc: dict, blq: dict) -> str:
     indice = "\n".join(f"{n['codigo']} | {n['organismo']} | {n['titulo']}" for n in doc["indice"]) or "(sin índice)"
     que = f"Anexo publicado aparte de la edición {doc.get('de', '')}" if doc["tipo"] == "anexo" else "Edición"
@@ -637,7 +731,6 @@ def comprobar(doc: dict, blq: dict, resp: dict) -> dict:
             "ultima_linea_real": ultima_linea_real(blq["texto"]), "ultima_linea_leida": str(resp.get("ultima_linea", "")).strip(),
             "avisos": [], "publicaciones": []}
     nota["ultima_linea_ok"] = coincide_final(nota["ultima_linea_leida"], blq["texto"])
-    cubiertas = set()
     for p in resp.get("publicaciones", []) if isinstance(resp.get("publicaciones"), list) else []:
         if not isinstance(p, dict):
             continue
@@ -655,7 +748,6 @@ def comprobar(doc: dict, blq: dict, resp: dict) -> dict:
             if a > b:
                 a, b = blq["ini"], blq["fin"]
         p["pagina_inicio"], p["pagina_fin"] = a, b
-        cubiertas.update(range(a, b + 1))
         buenas, malas = [], 0
         for c in p.get("citas", []) if isinstance(p.get("citas"), list) else []:
             if isinstance(c, str) and len(norm(c)) >= 12 and norm(c) in texto_n:
@@ -666,7 +758,8 @@ def comprobar(doc: dict, blq: dict, resp: dict) -> dict:
         if malas:
             nota["avisos"].append(f"{malas} cita(s) no localizada(s) en «{str(p.get('titulo', ''))[:60]}»; se quitaron")
         nota["publicaciones"].append(p)
-    nota["paginas_sin_nota"] = [n for n in range(blq["ini"], blq["fin"] + 1) if n not in cubiertas]
+    quitar_publicaciones_fantasma(doc, blq, nota)
+    nota["paginas_sin_nota"] = _paginas_sin_nota(blq, nota["publicaciones"])
     if not nota["ultima_linea_ok"]:
         nota["estado"] = "ULTIMA_LINEA_NO_COINCIDE"
     elif not nota["publicaciones"] and len(texto_n) > 400 and not anotar_tabla_sin_notas(doc, blq, nota):
@@ -1043,6 +1136,10 @@ def correr(dest: Path, seco: bool, max_usd: float, por_bloque: int, hilos: int, 
             previa["avisos"].append("revalidada sin nueva llamada")
             guardar(previa)
             est = "INTEGRO"
+        # Publicaciones fantasma que una corrida pasada dejó en una nota íntegra: la misma regla de `comprobar`, sin nueva llamada.
+        if est == "INTEGRO" and quitar_publicaciones_fantasma(por_id[b["doc"]], b, previa):
+            previa["avisos"].append("depurada sin nueva llamada")
+            guardar(previa)
         if est == "INTEGRO":
             return [previa], []
         if previa.get("publicaciones") and est != "DIVIDIDO":

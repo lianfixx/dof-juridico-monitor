@@ -1000,3 +1000,212 @@ def test_nota_en_disco_de_lista_sin_publicaciones_se_revalida_sin_llamar(tmp_pat
     llamadas.clear()
     est = la.correr(dest, False, 8, 5, 1, "claude-sonnet-5-5", "claude-opus-5-5", m_tablas="claude-haiku-5-5")
     assert est["bloques_reutilizados"] == 0 and any(not sin_esquema for _, sin_esquema in llamadas)
+
+
+# --- Publicaciones «fantasma» que el lector toma del índice de la edición (caso del 30/12/2026) ---
+
+T_UNO = "Acuerdo de prueba por el que se da a conocer el anexo ficticio de las reglas inventadas para el ejercicio de prueba."
+T_DOS = "Acuerdo de prueba por el que se modifican las reglas inventadas del programa ficticio de apoyo a la lectura."
+T_TRES = "Aviso de prueba por el que se da a conocer el calendario inventado del fondo ficticio de fomento a la educación artística."
+INDICE_F = [{"codigo": c, "titulo": t, "organismo": o, "url": f"https://dof.gob.mx/nota_detalle.php?codigo={c}&fecha=05/01/2026"}
+            for c, t, o in (("5700011", T_UNO, "SECRETARIA DE PRUEBA"), ("5700012", T_DOS, "INSTITUTO DE PRUEBA"),
+                            ("5700013", T_TRES, "INSTITUTO DE PRUEBA"))]
+
+
+def entrada_de_indice(titulo, pagina, guia="." * 70):
+    """Como en la página de contenido del DOF: el título en dos renglones, la guía de puntos y la página donde empieza."""
+    corte = titulo.index(" ", len(titulo) // 2)
+    return f"     {titulo[:corte]}\n     {titulo[corte + 1:]} {guia} {pagina}"
+
+
+def titulo_en_el_cuerpo(titulo):
+    """Como en el cuerpo del DOF: la primera palabra en mayúsculas y el título partido en dos renglones."""
+    primera, resto = titulo.split(" ", 1)
+    corte = resto.index(" ", len(resto) // 2)
+    return f"{primera.upper()} {resto[:corte]}\n{resto[corte + 1:]}"
+
+
+def pagina_f(n, *lineas):
+    return "\n".join([f"{n}     DIARIO OFICIAL     Lunes 5 de enero de 2026", *lineas,
+                      f"Regla inventada {n}: el trámite ficticio se presenta en {n} días.", f"Última línea de la página {n}."])
+
+
+CONTENIDO_F = ("No. de publicación: 3/2026          Ciudad de México, lunes 5 de enero de 2026\n\n"
+               "                    CONTENIDO\n                    PODER EJECUTIVO\n\n     SECRETARIA DE PRUEBA\n\n"
+               + entrada_de_indice(T_UNO, 2) + "\n\n     INSTITUTO DE PRUEBA\n\n" + entrada_de_indice(T_DOS, 7) + "\n\n"
+               + entrada_de_indice(T_TRES, 9))
+# Nueve páginas: 1, contenido; 2 a 6, la primera publicación; 7 y 8, la segunda; 9, la tercera (en mayúsculas y sin acentos).
+PAGS_F = ([CONTENIDO_F, pagina_f(2, "SECRETARIA DE PRUEBA", titulo_en_el_cuerpo(T_UNO))] + [pagina_f(n) for n in (3, 4, 5, 6)]
+          + [pagina_f(7, "INSTITUTO DE PRUEBA", titulo_en_el_cuerpo(T_DOS)), pagina_f(8),
+             pagina_f(9, "AVISO DE PRUEBA POR EL QUE SE DA A CONOCER EL CALENDARIO INVENTADO DEL FONDO",
+                      "FICTICIO DE FOMENTO A LA EDUCACION ARTISTICA.")])
+
+
+def edicion_f(tmp_path, paginas=None, por_bloque=3, ocr=None, indice=None):
+    dest = montar(tmp_path, paginas=paginas or PAGS_F, ocr=ocr, paginas_ocr=tuple(ocr or ()))
+    ruta = dest / "dof" / "inventario.json"
+    inv = json.loads(ruta.read_text())
+    inv["ediciones"][0]["notas"] = indice or INDICE_F
+    ruta.write_text(json.dumps(inv))
+    doc = la.universo(dest)[0][0]
+    return dest, doc, la.bloques_de(doc, por_bloque)[0]
+
+
+def fantasma(codigo, titulo, ini, fin, resumen="El índice la lista, pero su texto no aparece en las páginas de este bloque.", **cambios):
+    """Como las del 30/12/2026: la entrada del índice anotada en un bloque que no trae esa publicación."""
+    return {"codigo": codigo, "titulo": titulo, "organismo": "Instituto de Prueba", "pagina_inicio": ini, "pagina_fin": fin,
+            "completa_en_bloque": False, "tipo": "acuerdo", "resumen": resumen, "sujetos_obligados": "no consta",
+            "plazos": "no consta", "vigencia": "no consta", "transitorios": "no consta", "efectos": "no consta",
+            "materias": ["social"], "relevancia": "media", "citas": [], **cambios}
+
+
+def leida(codigo, titulo, ini, fin):
+    """Una publicación que sí está en esas páginas, con su cita literal."""
+    return dict(pub(codigo, ini, fin, [f"Regla inventada {ini}: el trámite ficticio se presenta en {ini} días."]),
+                titulo=titulo, completa_en_bloque=False)
+
+
+def comprobada(doc, blq, pubs):
+    return la.comprobar(doc, blq, {"ultima_linea": la.ultima_linea_real(blq["texto"]), "publicaciones": pubs})
+
+
+def test_paginas_de_contenido_solo_al_principio_de_una_edicion(tmp_path):
+    indice2 = "2     DIARIO OFICIAL     Lunes 5 de enero de 2026\n\n" + entrada_de_indice(T_DOS, 7) + "\n\n" + entrada_de_indice(T_TRES, 9)
+    _, doc, _ = edicion_f(tmp_path)
+    b = la._bloque(doc["id"], 1, [CONTENIDO_F, indice2, PAGS_F[2], "INDICE\n" + PAGS_F[3], indice2])
+    assert la.paginas_de_contenido(doc, b) == {1, 2}          # seguidas desde la página 1; la 4 y la 5 ya son texto
+    assert la.paginas_de_contenido(doc, la._bloque(doc["id"], 4, [indice2, CONTENIDO_F])) == set()   # no empieza en la 1
+    assert la.paginas_de_contenido(dict(doc, tipo="anexo"), b) == set()                               # un anexo no trae el contenido
+    # Un solo renglón con guía y sin cabecera no basta; con la cabecera «INDICE», sí.
+    un_renglon = "Portada de prueba\n" + entrada_de_indice(T_DOS, 7)
+    assert la.paginas_de_contenido(doc, la._bloque(doc["id"], 1, [un_renglon, PAGS_F[2]])) == set()
+    assert la.paginas_de_contenido(doc, la._bloque(doc["id"], 1, ["          INDICE\n" + un_renglon, PAGS_F[2]])) == {1}
+
+
+def test_publicacion_fantasma_tomada_del_indice_se_quita(tmp_path):
+    # La página 1 trae además su OCR, con la guía de puntos mal reconocida (como la portada real).
+    ocr = {1: "CONTENIDO\n\n" + entrada_de_indice(T_DOS, 7, "...oooncicicnnnn cnn nono anar") + "\n" + entrada_de_indice(T_TRES, 9, "ooncic nina")}
+    _, doc, (b1, b2, b3) = edicion_f(tmp_path, ocr=ocr)
+    assert [(b["ini"], b["fin"]) for b in (b1, b2, b3)] == [(1, 3), (4, 6), (7, 9)] and "[OCR de la página 1" in b1["texto"]
+    # Bloque de pura continuación: los dos títulos solo están en el índice que viaja en la instrucción.
+    nota = comprobada(doc, b2, [leida("5700011", T_UNO, 4, 6), fantasma("5700012", T_DOS, 4, 6),
+                                fantasma("5700013", T_TRES, 4, 4, resumen="Figura en el índice; el texto queda fuera del bloque.")])
+    assert [p["codigo"] for p in nota["publicaciones"]] == ["5700011"]
+    assert nota["estado"] == "INTEGRO" and nota["paginas_sin_nota"] == []
+    quitadas = [a for a in nota["avisos"] if "control" in a and "quitó" in a]
+    assert len(quitadas) == 2 and "5700012" in quitadas[0] and "5700013" in quitadas[1]
+    assert "Avisos del control" in la.nota_md(doc, nota) and T_DOS not in la.nota_md(doc, nota)
+    # Bloque con la página de contenido: los títulos están ahí (texto y OCR), pero las publicaciones empiezan después.
+    assert la.paginas_de_contenido(doc, b1) == {1}
+    nota = comprobada(doc, b1, [leida("5700011", T_UNO, 2, 3), fantasma("5700012", T_DOS, 1, 1), fantasma("5700013", T_TRES, 1, 1)])
+    assert [p["codigo"] for p in nota["publicaciones"]] == ["5700011"] and nota["estado"] == "INTEGRO"
+    assert nota["paginas_sin_nota"] == [1]                    # la página de contenido queda sin publicación, como es
+    assert sum("quitó" in a for a in nota["avisos"]) == 2
+    # Sin las fantasmas, el inventario da el rango real de cada publicación.
+    n3 = comprobada(doc, b3, [leida("5700012", T_DOS, 7, 8), leida("5700013", T_TRES, 9, 9)])
+    grupos = {g["codigo"]: (g["ini"], g["fin"]) for g in la.agrupar([comprobada(doc, b1, [leida("5700011", T_UNO, 2, 3),
+              fantasma("5700012", T_DOS, 1, 1)]), nota, n3])}
+    assert grupos["5700012"] == (7, 8) and grupos["5700013"] == (9, 9)
+
+
+def test_lo_que_no_es_fantasma_no_se_quita(tmp_path):
+    _, doc, (b1, b2, b3) = edicion_f(tmp_path)
+    buena = leida("5700011", T_UNO, 4, 6)
+
+    def queda(blq, pubs, d=None):
+        nota = comprobada(d or doc, blq, pubs)
+        return len(nota["publicaciones"]) == len(pubs) and not any("quitó la nota" in a for a in nota["avisos"])
+
+    # Nota mínima legítima (aviso sin citas ni datos) cuyo título sí está en el bloque, en mayúsculas y sin acentos.
+    assert queda(b3, [leida("5700012", T_DOS, 7, 8), fantasma("5700013", T_TRES, 9, 9, tipo="aviso", relevancia="baja", completa_en_bloque=True)])
+    # Una sola publicación en el bloque, o todas con la misma forma: no se quita nada.
+    assert queda(b2, [fantasma("5700012", T_DOS, 4, 6)])
+    assert queda(b2, [fantasma("5700012", T_DOS, 4, 6), fantasma("5700013", T_TRES, 4, 6)])
+    # Con alguna cita (localizada o no), con algún dato, sin código o con un código que no es del índice.
+    assert queda(b2, [buena, fantasma("5700012", T_DOS, 4, 6, citas=["Regla inventada 5: el trámite ficticio se presenta en 5 días."])])
+    assert queda(b2, [buena, fantasma("5700012", T_DOS, 4, 6, citas=["Esta frase inventada no está en el bloque."])])
+    assert queda(b2, [buena, fantasma("5700012", T_DOS, 4, 6, vigencia="al día siguiente de su publicación")])
+    assert queda(b2, [buena, fantasma("", T_DOS, 4, 6)])
+    assert queda(b2, [buena, fantasma("5799999", T_DOS, 4, 6)])
+    # El título que dio el lector sí está en el bloque, aunque el del índice no (en el cuerpo se llama distinto).
+    assert queda(b2, [buena, fantasma("5700012", "Regla inventada 5: el trámite ficticio se presenta en 5 días.", 5, 5)])
+    # Un título del índice demasiado corto para compararlo no prueba nada.
+    corto = dict(doc, indice=doc["indice"] + [{"codigo": "5700014", "organismo": "AVISOS", "titulo": "Judiciales.", "url": ""}])
+    assert queda(b2, [buena, fantasma("5700014", "Judiciales.", 4, 6)], corto)
+    # Un título que empieza igual que otro que sí está en el bloque no se puede distinguir: se queda.
+    gemelo = T_DOS.replace("apoyo a la lectura", "apoyo a la escritura")
+    assert la.plano(gemelo)[:la.FANTASMA_PREFIJO] == la.plano(T_DOS)[:la.FANTASMA_PREFIJO] and gemelo != T_DOS
+    con_gemelo = dict(doc, indice=doc["indice"] + [{"codigo": "5700015", "organismo": "INSTITUTO DE PRUEBA", "titulo": gemelo, "url": ""}])
+    assert queda(b3, [leida("5700012", T_DOS, 7, 8), leida("5700013", T_TRES, 9, 9), fantasma("5700015", gemelo, 7, 9)], con_gemelo)
+    assert not queda(b2, [buena, fantasma("5700015", gemelo, 4, 6)], con_gemelo)   # donde no está ninguno de los dos, sí se quita
+    # Una página con «INDICE» a media edición no es el contenido: el título que está en ella cuenta.
+    con_indice_propio = la._bloque(doc["id"], 7, [PAGS_F[6], PAGS_F[7], "INDICE\n" + PAGS_F[8]])
+    assert queda(con_indice_propio, [leida("5700012", T_DOS, 7, 8), fantasma("5700013", T_TRES, 9, 9)])
+    # En un anexo no hay página de contenido de la edición: un título en su primera página cuenta.
+    anexo = la._bloque(doc["id"], 1, ["CONTENIDO\n" + titulo_en_el_cuerpo(T_DOS) + "\nÚltima línea de la página 1.", PAGS_F[2]])
+    assert queda(anexo, [leida("5700011", T_UNO, 2, 2), fantasma("5700012", T_DOS, 1, 1)], dict(doc, tipo="anexo"))
+    assert not queda(anexo, [leida("5700011", T_UNO, 2, 2), fantasma("5700012", T_DOS, 1, 1)])   # en la edición sí es el contenido
+
+
+def nota_vieja_con_fantasmas(doc, blq, reales, fantasmas):
+    """Como la dejaba el lector antes del 31/12/2026: íntegra, con las entradas del índice entre sus publicaciones."""
+    nota = comprobada(doc, blq, reales)
+    nota["publicaciones"] += [dict(f, citas_no_localizadas=0) for f in fantasmas]
+    cubiertas = {x for p in nota["publicaciones"] for x in range(p["pagina_inicio"], p["pagina_fin"] + 1)}
+    nota["paginas_sin_nota"] = [x for x in range(blq["ini"], blq["fin"] + 1) if x not in cubiertas]
+    nota["uso"] = {"entrada": 9000, "salida": 700, "costo_usd": 0.02, "intentos": 1, "via": "lote", "modelo": "claude-sonnet-5-5"}
+    return nota
+
+
+def test_nota_en_disco_con_fantasmas_se_depura_sin_llamar(tmp_path, monkeypatch):
+    dest, doc, (b1, b2, b3) = edicion_f(tmp_path)
+    (dest / "notas").mkdir()
+    viejas = [nota_vieja_con_fantasmas(doc, b1, [leida("5700011", T_UNO, 2, 3)], [fantasma("5700012", T_DOS, 1, 1), fantasma("5700013", T_TRES, 1, 1)]),
+              nota_vieja_con_fantasmas(doc, b2, [leida("5700011", T_UNO, 4, 6)], [fantasma("5700012", T_DOS, 4, 6), fantasma("5700013", T_TRES, 4, 6)]),
+              nota_vieja_con_fantasmas(doc, b3, [leida("5700012", T_DOS, 7, 8), leida("5700013", T_TRES, 9, 9)], [])]
+    assert [len(n["publicaciones"]) for n in viejas] == [3, 3, 2] and all(n["estado"] == "INTEGRO" for n in viejas)
+    rutas = [dest / "notas" / f"05012026-MAT_p{n['ini']:04d}-{n['fin']:04d}.json" for n in viejas]
+    for ruta, n in zip(rutas, viejas):
+        ruta.write_text(json.dumps(n))
+    llamadas = []
+    monkeypatch.setattr(la, "llamar", solo_sintesis(llamadas))
+    est = la.correr(dest, False, 8, 3, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert est["estado"] == "INTEGRO" and est["bloques_reutilizados"] == 3 and est["costo_lectura_usd"] == 0
+    assert [sin_esquema for _, sin_esquema in llamadas] in ([], [True])   # ninguna lectura; a lo más, la síntesis
+    assert est["publicaciones_anotadas"] == 4 and est["titulos_del_indice_sin_nota"] == 0
+    for ruta in rutas[:2]:
+        nota = json.loads(ruta.read_text())
+        assert [p["codigo"] for p in nota["publicaciones"]] == ["5700011"] and nota["estado"] == "INTEGRO"
+        assert nota["uso"]["intentos"] == 1 and sum("quitó" in a for a in nota["avisos"]) == 2
+        assert any("sin nueva llamada" in a for a in nota["avisos"])
+        assert T_DOS not in ruta.with_suffix(".md").read_text()
+    assert json.loads(rutas[0].read_text())["paginas_sin_nota"] == [1]
+    assert json.loads(rutas[2].read_text()) == viejas[2]                  # la nota sin fantasmas no se toca
+    pre = (dest / "notas" / "PRELIMINAR_API.md").read_text()
+    assert f"- 5700012 · SECRETARIA DE PRUEBA · {T_DOS} · p. 7-8 · media" in pre
+    assert f"- 5700013 · SECRETARIA DE PRUEBA · {T_TRES} · p. 9-9 · media" in pre
+    # Una segunda corrida ya no encuentra nada que quitar: las notas quedan iguales.
+    antes = [ruta.read_text() for ruta in rutas]
+    est = la.correr(dest, False, 8, 3, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert est["estado"] == "INTEGRO" and est["bloques_reutilizados"] == 3 and [ruta.read_text() for ruta in rutas] == antes
+
+
+def test_un_fantasma_ya_no_tapa_un_titulo_del_indice_sin_nota(tmp_path, monkeypatch):
+    # El lector anota la tercera publicación solo como fantasma (en el bloque de continuación) y la omite donde sí está.
+    dest, doc, _ = edicion_f(tmp_path)
+
+    def lector(modelo, sistema, usuario, esquema, max_tokens):
+        if esquema is None:
+            return "## Candidatas a la tabla del reporte\n\n### 5700011 · algo.", USO
+        cuerpo = usuario.split("Bloque:\n", 1)[1]
+        ini = int(__import__("re").findall(r"<<<PÁGINA (\d+)>>>", cuerpo)[0])
+        pubs = {1: [leida("5700011", T_UNO, 2, 3)],
+                4: [leida("5700011", T_UNO, 4, 6), fantasma("5700013", T_TRES, 4, 6)],
+                7: [leida("5700012", T_DOS, 7, 9)]}[ini]
+        return {"ultima_linea": la.ultima_linea_real(cuerpo), "publicaciones": pubs}, USO
+    monkeypatch.setattr(la, "llamar", lector)
+    est = la.correr(dest, False, 8, 3, 1, "claude-sonnet-5-5", "claude-opus-5-5")
+    assert est["estado"] == "INTEGRO" and est["publicaciones_anotadas"] == 3
+    assert est["titulos_del_indice_sin_nota"] == 1            # antes la fantasma lo daba por anotado
+    pre = (dest / "notas" / "PRELIMINAR_API.md").read_text()
+    assert "Título del índice sin nota: 2026-01-05 MAT · 5700013" in pre and "- 5700013 ·" not in pre
